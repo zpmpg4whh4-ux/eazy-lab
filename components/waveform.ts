@@ -35,7 +35,7 @@ export function drawWaveform(
   g.shadowBlur = 2;
 
   const step = w > 72 ? 4 : 1; // barra de 2px + 2px de aire, para que se distingan
-  const barWidth = step === 3 ? 2 : 1;
+  const barWidth = step > 1 ? 2 : 1;
   const pad = 3; // respiro arriba/abajo para la etiqueta y el borde
   const maxHalf = Math.max(1, mid - pad);
   for (let x = 0; x < w; x += step) {
