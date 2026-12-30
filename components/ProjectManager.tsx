@@ -5,11 +5,13 @@ import { db, deleteProject, duplicateProject, listProjects, saveProject } from "
 import { useStore } from "@/lib/store/useProjectStore";
 import { createTemplateProject, PROJECT_TEMPLATES } from "@/lib/presets";
 import { newProject, Project } from "@/lib/types";
+import PublishDialog from "./PublishDialog";
 import { Button, Icon, Modal } from "./ui";
 
 export default function ProjectManager({ onClose }: { onClose: () => void }) {
   const current = useStore((s) => s.project)!;
   const [items, setItems] = useState<Project[]>([]);
+  const [publish, setPublish] = useState<Project | null>(null);
   const refresh = () => listProjects().then(setItems);
 
   const run = async (fn: () => Promise<unknown>) => {
@@ -109,6 +111,7 @@ export default function ProjectManager({ onClose }: { onClose: () => void }) {
               </Button>
               <Button onClick={() => run(() => duplicateProject(p.id))}>Duplicar</Button>
               <Button onClick={() => void exportBackup(p)} title="Descargar este proyecto con sus audios">Respaldo</Button>
+              <Button onClick={() => setPublish(p)} title="Publicar en la comunidad para que cualquiera lo abra"><Icon name="cloud" size={14} /> Publicar</Button>
               <Button
                 className="text-red-400"
                 onClick={() =>
@@ -131,6 +134,7 @@ export default function ProjectManager({ onClose }: { onClose: () => void }) {
           </li>
         ))}
       </ul>
+      {publish && <PublishDialog project={publish} onClose={() => setPublish(null)} />}
     </Modal>
   );
 }

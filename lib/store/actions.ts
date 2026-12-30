@@ -1,7 +1,8 @@
 // Acciones compartidas entre botones y atajos de teclado.
 import { create } from "zustand";
 import { createAsset, createAssetFromChannels, peaksCache } from "../audio/assets";
-import { makeBackup, parseBackup } from "../audio/backup";
+import { BackupFile, makeBackup, parseBackup } from "../audio/backup";
+import { buildPublishRow, CommunityProject, fetchCommunityPayload, isCommunityConfigured, listCommunityProjects, publishCommunityProject } from "../community/community";
 import { encodeMp3 } from "../audio/mp3";
 import { timeStretch } from "../audio/stretch";
 import { db } from "../db/db";
@@ -12,7 +13,13 @@ import { Recording } from "../audio/recorder";
 import { Clip, defaultKit, DrumSound, defaultSynth, newPattern, NoteClip, newTrack, PATTERN_BEATS, Project, projectAssetIds, TrackKind, uid } from "../types";
 import { patchClip, patchTrack, useStore } from "./useProjectStore";
 
+export type Screen = "home" | "studio";
+export type HomeTool = "voice" | "synth" | "sampler" | "backup";
+
 interface Ui {
+  screen: Screen;
+  pendingTool: HomeTool | null;
+  fxTrackId: string | null;
   playing: boolean;
   recording: { trackId: string; startBeat: number; peaks: number[] } | null;
   busy: string | null;
@@ -31,6 +38,9 @@ interface Ui {
 }
 
 export const useUi = create<Ui>(() => ({
+  screen: "home",
+  pendingTool: null,
+  fxTrackId: null,
   playing: false,
   recording: null,
   busy: null,
@@ -389,18 +399,25 @@ export async function exportMix(format: "wav" | "mp3") {
 export const exportWav = () => exportMix("wav");
 export const exportMp3 = () => exportMix("mp3");
 
+/** Arma el respaldo .eazylab de un proyecto (proyecto + audios). */
+export async function makeProjectBackup(target?: Project): Promise<BackupFile> {
+  const p = target ?? store().project;
+  if (!p) throw new Error("No hay proyecto abierto.");
+  await store().flush();
+  const ids = [...new Set(projectAssetIds(p))];
+  const assets = await db.assets.bulkGet(ids);
+  const missing = ids.filter((_, i) => !assets[i]);
+  if (missing.length) throw new Error(`Faltan ${missing.length} archivo(s) de audio del proyecto.`);
+  return makeBackup(p, assets as NonNullable<(typeof assets)[number]>[]);
+}
+
 /** Descarga el proyecto actual como archivo .eazylab (proyecto + audios). */
 export async function exportBackup(target?: Project) {
   const p = target ?? store().project;
   if (!p || useUi.getState().busy) return;
   useUi.setState({ busy: "Preparando respaldo…" });
   try {
-    await store().flush();
-    const ids = [...new Set(projectAssetIds(p))];
-    const assets = await db.assets.bulkGet(ids);
-    const missing = ids.filter((_, i) => !assets[i]);
-    if (missing.length) throw new Error(`Faltan ${missing.length} archivo(s) de audio del proyecto.`);
-    const backup = makeBackup(p, assets as NonNullable<(typeof assets)[number]>[]);
+    const backup = await makeProjectBackup(p);
     download(new Blob([JSON.stringify(backup)], { type: "application/json" }), `${fileBase(p.name)}.eazylab`);
     store().notify("Respaldo .eazylab descargado.");
   } catch (e) {
@@ -410,20 +427,70 @@ export async function exportBackup(target?: Project) {
   }
 }
 
+/** Guarda un respaldo ya validado como proyecto nuevo y lo abre en el estudio. */
+export async function importParsedBackup(parsed: ReturnType<typeof parseBackup>): Promise<Project> {
+  const { project, assets } = parsed;
+  await db.transaction("rw", db.projects, db.assets, async () => {
+    await db.assets.bulkAdd(assets);
+    await db.projects.add(project);
+  });
+  await store().open(project);
+  useUi.setState({ screen: "studio" });
+  return project;
+}
+
 /** Importa un .eazylab como proyecto nuevo (nunca pisa el actual) y lo abre. */
 export async function importBackup(file: File) {
   if (useUi.getState().busy) return;
   useUi.setState({ busy: "Importando respaldo…" });
   try {
-    const { project, assets } = parseBackup(await file.text());
-    await db.transaction("rw", db.projects, db.assets, async () => {
-      await db.assets.bulkAdd(assets);
-      await db.projects.add(project);
-    });
-    await store().open(project);
+    const project = await importParsedBackup(parseBackup(await file.text()));
     store().notify(`Respaldo importado: "${project.name}".`);
   } catch (e) {
     fail(e);
+  } finally {
+    useUi.setState({ busy: null });
+  }
+}
+
+export { isCommunityConfigured, listCommunityProjects };
+export type { CommunityProject };
+
+/**
+ * Publica un proyecto local en la comunidad (Supabase). Solo se llama tras
+ * la confirmación explícita del usuario en la UI; sube el respaldo completo.
+ */
+export async function publishToCommunity(target: Project, artist: string): Promise<boolean> {
+  if (useUi.getState().busy) return false;
+  useUi.setState({ busy: "Publicando en la comunidad…" });
+  try {
+    const backup = await makeProjectBackup(target);
+    const row = buildPublishRow(target, artist, backup);
+    await publishCommunityProject(row);
+    localStorage.setItem("eazy-lab:artist", row.artist);
+    store().notify(`"${row.title}" publicado en la comunidad. ¡Ya lo puede abrir cualquiera!`);
+    return true;
+  } catch (e) {
+    fail(e);
+    return false;
+  } finally {
+    useUi.setState({ busy: null });
+  }
+}
+
+/** Descarga un proyecto de la comunidad y lo abre como proyecto nuevo local. */
+export async function openCommunityProject(item: CommunityProject): Promise<boolean> {
+  if (useUi.getState().busy) return false;
+  useUi.setState({ busy: `Abriendo "${item.title}"…` });
+  try {
+    await stop();
+    const parsed = await fetchCommunityPayload(item.id);
+    const project = await importParsedBackup(parsed);
+    store().notify(`"${project.name}" de ${item.artist} abierto como proyecto nuevo en tu teléfono.`);
+    return true;
+  } catch (e) {
+    fail(e);
+    return false;
   } finally {
     useUi.setState({ busy: null });
   }

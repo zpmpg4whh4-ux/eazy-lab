@@ -23,14 +23,14 @@ function Field({ value, onCommit, ...rest }: { value: string; onCommit: (v: stri
   );
 }
 
-export default function TopBar({ onProjects, onSettings }: { onProjects: () => void; onSettings: () => void }) {
+export default function TopBar({ onHome, onProjects, onSettings }: { onHome: () => void; onProjects: () => void; onSettings: () => void }) {
   const project = useStore((s) => s.project)!;
   const status = useStore((s) => s.saveStatus);
   const commit = useStore((s) => s.commit);
   const busy = useUi((s) => s.busy);
   return (
     <header className="flex flex-wrap items-center gap-2 border-b border-line bg-[linear-gradient(180deg,#1c1320,#140d17)] px-3 py-2">
-      <div className="flex items-center gap-2 font-black tracking-widest">
+      <button type="button" onClick={onHome} title="Volver a Inicio" aria-label="Volver a Inicio" className="flex items-center gap-2 font-black tracking-widest">
         {/* Logo oficial de EAZY LAB */}
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
@@ -42,7 +42,7 @@ export default function TopBar({ onProjects, onSettings }: { onProjects: () => v
           EAZY<span className="text-neon drop-shadow-[0_0_8px_rgba(255,46,230,0.8)]"> LAB</span>
           <span className="mt-0.5 hidden text-[8px] font-bold tracking-[0.28em] text-mute min-[420px]:block">EAZY MONEY RECORDS</span>
         </span>
-      </div>
+      </button>
       <Field
         aria-label="Nombre del proyecto"
         className="field min-w-0 flex-1 sm:max-w-64"

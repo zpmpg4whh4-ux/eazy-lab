@@ -2,7 +2,7 @@
 
 <img src="https://zpmpg4whh4-ux.github.io/eazy-lab/icons/icon-192.png" alt="Logo de EAZY LAB" width="160">
 
-Estación de trabajo de audio digital (PWA) de **Eazy Money Records**. Versión 0.5: fundación, DAW básico, producción y creación de beats, plantillas y presets de trap/reguetón, autotune, sampler, respaldo de proyectos, exportación MP3 y rediseño visual profesional.
+Estación de trabajo de audio digital (PWA) de **Eazy Money Records**. Versión 0.6: fundación, DAW básico, producción y creación de beats, plantillas y presets de trap/reguetón, autotune, sampler, respaldo de proyectos, exportación MP3, rediseño visual profesional, pantalla de inicio y comunidad de proyectos compartidos (Supabase, lista para conectar).
 
 **En vivo (gratis, GitHub Pages):** https://zpmpg4whh4-ux.github.io/eazy-lab/
 
@@ -53,6 +53,38 @@ Pensado para producir trap y reguetón sin salir de EAZY LAB. Todo es sintetizad
 - **Plantillas de proyecto** (botón de proyectos → «Plantillas trap / reguetón»): `+ Reguetón` (dembow clásico, 95 BPM, F menor), `+ Trap` (half-time, 140 BPM, C# menor) y `+ Trap latino` (híbrido dembow + hats de trap, 98 BPM, D menor). Cada una crea un loop de 4 compases listo para sonar con cuatro pistas: **Batería** con el patrón en el timeline, **808 / Bajo** (senoidal grave con decay largo y filtro bajo, notas sobre la raíz siguiendo al kick), **Melodía** menor sencilla con delay y reverb, y **Voz** vacía para grabar encima. Todo editable: cambia el patrón, las notas o el BPM como en cualquier proyecto.
 - **Presets de batería** (en la drum machine, selector «Preset trap/reguetón», también visible si aún no hay patrón): *Dembow clásico* 95 BPM (kick en 1, 5, 9, 13; snare sincopado en 4, 7, 12, 15; hats en corcheas), *Dembow perreo* 92 BPM (clap en vez de snare, hats en semicorcheas, rim y open hat de adorno), *Trap* 140 BPM (snare/clap solo en el paso 9, kick en 1, 8, 11, redoble de hats al final del compás) y *Trap latino* 98 BPM. Al elegir uno se añade como patrón nuevo y el BPM del proyecto se ajusta al del preset; después puedes editarlo paso a paso o colocarlo con `+ Al timeline`.
 
+## Inicio y comunidad (0.6)
+
+La app abre en una **pantalla de inicio** tipo BandLab, con identidad EAZY: «Iniciar nuevo proyecto», plantillas Reguetón/Trap/Trap latino, tarjetas de **Importar archivo** y **Grabar voz**, **Proyectos recientes** con portada generada (corazón neón, fecha, BPM y tonalidad), **Comunidad** y **Herramientas** (Voz EAZY, banco de synths, sampler y respaldo, que abren el estudio en el lugar correcto). Barra inferior Inicio · Crear · Estudio · Proyectos en móvil y navegación equivalente en escritorio; el logo del estudio vuelve a Inicio sin perder el proyecto actual.
+
+**Comunidad (proyectos de todos, en la nube):** con Supabase conectado, cualquiera puede tocar **Publicar** en un proyecto local (con confirmación y nombre de artista) y el proyecto aparece en «Comunidad» para que cualquier persona lo **abra** como proyecto nuevo en su dispositivo, sin pisar nada. Se sube el respaldo `.eazylab` completo (proyecto + audios), con límite de 8 MB por proyecto y validación al publicar y al descargar. Sin conectar, la sección muestra «Comunidad por conectar» y no finge datos.
+
+### Conectar la comunidad (Supabase gratis, una sola vez)
+
+1. Crea una cuenta y un proyecto gratis en [supabase.com](https://supabase.com) (plan Free).
+2. En el panel del proyecto ve a **SQL Editor**, pega todo el archivo [`supabase/setup.sql`](supabase/setup.sql) y ejecútalo. Crea la tabla `community_projects` con seguridad por filas (RLS): lectura pública, publicación pública con límites (título ≤ 80, artista ≤ 40, BPM 40–300, payload `.eazylab` ≤ 8 MB) y **sin** edición ni borrado desde la app.
+3. Ve a **Project Settings → API** y copia la **Project URL** y la clave pública **anon** (publishable). Nunca uses la clave `service_role` en la app.
+4. Pega esos dos valores en `lib/community/config.ts` (`SUPABASE_URL` y `SUPABASE_ANON_KEY`) y vuelve a publicar (push a `main`).
+
+El SQL completo es el de `supabase/setup.sql`; en resumen:
+
+```sql
+create table public.community_projects (
+  id uuid primary key default gen_random_uuid(),
+  title text not null check (char_length(btrim(title)) between 1 and 80),
+  artist text not null check (char_length(btrim(artist)) between 1 and 40),
+  bpm integer not null default 120 check (bpm between 40 and 300),
+  musical_key text not null default '' check (char_length(musical_key) <= 20),
+  payload jsonb not null,          -- respaldo .eazylab completo
+  size_bytes integer not null check (size_bytes > 0 and size_bytes <= 8388608),
+  created_at timestamptz not null default now()
+);
+alter table public.community_projects enable row level security;
+-- Políticas: select público e insert público con límites; sin update/delete.
+```
+
+**Riesgos honestos:** no hay cuentas, así que cualquiera con el link puede publicar: puede entrar spam o contenido que no quieras. Tú lo administras desde el panel de Supabase (**Table Editor → community_projects**, ahí sí puedes borrar filas). El plan gratis de Supabase tiene límites de base de datos (500 MB) y de ancho de banda, y pausa proyectos sin actividad tras un tiempo; con proyectos de hasta 8 MB la comunidad es para la crew, no para miles de personas. Publicar es compartir de verdad: quien abre tu proyecto puede descargarlo y quedárselo.
+
 ## Rediseño pro (0.5)
 
 Interfaz de DAW profesional con la identidad neón rosa sobre negro, sin cambios de formato: los proyectos anteriores se abren igual.
@@ -86,12 +118,12 @@ Ninguno de estos puntos tiene botones en la interfaz:
 
 - Controladores externos (Web MIDI), importar/exportar archivos `.mid`, swing, compases distintos de 4/4, patrones de más de 16 pasos, velocity por paso de batería.
 - Automatizaciones, biblioteca de samples, favoritos y loops de audio (fase 5). Los presets de batería trap/reguetón ya están en la 0.3.
-- Cuentas, nube, colaboración, plugins VST/AU (no pueden correr en el navegador).
+- Cuentas de usuario y colaboración en tiempo real (la comunidad 0.6 comparte proyectos sin cuentas). Plugins VST/AU (no pueden correr en el navegador).
 - Reordenar pistas. Cambiar el BPM mueve el inicio de los clips pero no estira el audio solo: usa «Estirar a… compases» en el clip.
 
 ## Limitaciones técnicas
 
-- **Los proyectos viven solo en ese navegador y dispositivo.** Borrar los datos del sitio los elimina. Se pide almacenamiento persistente, pero el navegador puede negarlo (iOS puede borrar datos de sitios no instalados tras un periodo sin uso).
+- **Los proyectos locales viven solo en ese navegador y dispositivo** (los publicados en la comunidad viven en Supabase). Borrar los datos del sitio elimina los locales. Se pide almacenamiento persistente, pero el navegador puede negarlo (iOS puede borrar datos de sitios no instalados tras un periodo sin uso).
 - Una toma se guarda al detener: si el navegador se cierra o el sistema mata la pestaña mientras grabas, se pierde.
 - La latencia de grabación varía según el equipo y es mayor con Bluetooth; ajústala en Configuración. Usa audífonos por cable.
 - Los audios se decodifican completos en memoria (~21 MB por minuto estéreo a 44.1 kHz; más a 48 kHz). En móviles, proyectos con muchos audios largos pueden cerrarse.
@@ -115,6 +147,8 @@ lib/presets.ts   presets y plantillas de trap/reguetón
 lib/midi/     teoría para el Piano Roll
 lib/db/       Dexie (projects, assets)
 lib/store/    Zustand: proyecto/historial y acciones
+lib/community/ comunidad Supabase por REST (config.ts = claves)
+supabase/     setup.sql para crear la tabla de la comunidad
 components/   interfaz
 ```
 
@@ -123,7 +157,7 @@ Decisiones que se apartan de la especificación:
 - **Tone.js no se usa.** El transporte y los efectos usan Web Audio directamente, así reproducción y exportación comparten exactamente el mismo grafo. Se puede evaluar en la fase 4 para instrumentos.
 - **WaveSurfer.js no se usa.** Cada clip se dibuja en canvas con picos precalculados, más ligero que una instancia por clip.
 - **AudioWorklet no hizo falta**: todo el procesado actual usa nodos nativos.
-- No hay código de Supabase. Los proyectos son JSON serializable con `id`, `schema` y `updatedAt`, y el audio son archivos inmutables con ID, base para sincronizar más adelante.
+- La comunidad usa Supabase por REST con `fetch` (sin SDK): el respaldo `.eazylab` viaja como `jsonb` y la seguridad la ponen las políticas RLS de `supabase/setup.sql`. Sin claves en `lib/community/config.ts` la app funciona igual, solo sin nube.
 
 ## Pruebas
 

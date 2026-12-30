@@ -32,6 +32,8 @@ const PATHS = {
   bass: "M3 14c3 0 3-6 6-6s3 10 6 10 3-4 6-4",
   grid: "M4 4h16v16H4zM4 9h16M4 15h16M9 4v16M15 4v16",
   music: "M9 18V5l10-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM19 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0z",
+  home: "M4 11l8-7 8 7M6 9v11h12V9M10 20v-6h4v6",
+  cloud: "M7 18a4 4 0 1 1 .6-7.96A5.5 5.5 0 0 1 18.3 12 3.5 3.5 0 0 1 17.5 18zM12 12v8M9 17l3-3 3 3",
 } as const;
 
 export type IconName = keyof typeof PATHS;

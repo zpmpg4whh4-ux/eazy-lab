@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import * as a from "@/lib/store/actions";
 import { patchClip, patchNoteClip, useStore } from "@/lib/store/useProjectStore";
+import Home from "./Home";
 import InstrumentEditor from "./InstrumentEditor";
 import Mixer from "./Mixer";
 import ProjectManager from "./ProjectManager";
@@ -12,6 +13,7 @@ import Transport from "./Transport";
 import { Button, Icon, Slider } from "./ui";
 
 function onKey(e: KeyboardEvent) {
+  if (a.useUi.getState().screen !== "studio") return;
   const t = e.target as HTMLElement;
   if (t.closest("input:not([type=range]), select, textarea, [role=dialog]")) return;
   const mod = e.ctrlKey || e.metaKey;
@@ -81,7 +83,7 @@ function ClipGain() {
 export default function Studio() {
   const ready = useStore((s) => !!s.project);
   const notice = useStore((s) => s.notice);
-  const { busy, mixerOpen } = a.useUi();
+  const { busy, mixerOpen, screen, pendingTool } = a.useUi();
   const [panel, setPanel] = useState<"projects" | "settings" | null>(null);
 
   useEffect(() => {
@@ -107,11 +109,39 @@ export default function Studio() {
     };
   }, []);
 
+  // Atajos de Herramientas desde Inicio: abrir el estudio en el lugar correcto.
+  useEffect(() => {
+    if (screen !== "studio" || !pendingTool || !ready) return;
+    const project = useStore.getState().project!;
+    a.useUi.setState({ pendingTool: null });
+    if (pendingTool === "backup") return setPanel("projects");
+    if (pendingTool === "voice") {
+      const track = project.tracks.find((t) => /voz|vocal|voice/i.test(t.name)) ?? project.tracks.find((t) => a.isAudioTrack(t));
+      if (track) {
+        useStore.getState().select(null, track.id);
+        a.useUi.setState({ mixerOpen: true, fxTrackId: track.id });
+      } else useStore.getState().notify("Crea una pista de audio para usar Voz EAZY.", true);
+      return;
+    }
+    const kind = pendingTool === "synth" ? "synth" : "drum";
+    const track = project.tracks.find((t) => t.kind === kind);
+    if (track) a.openEditor(track.id);
+    else useStore.getState().notify(kind === "synth" ? "Añade una pista Synth para abrir el banco de sonidos." : "Añade una pista Batería para usar el sampler.", true);
+  }, [screen, pendingTool, ready]);
+
+  const goHome = async () => {
+    await a.stop();
+    await useStore.getState().flush();
+    a.useUi.setState({ screen: "home", fxTrackId: null });
+  };
+
   return (
     <main className="flex h-dvh flex-col overflow-hidden">
-      {ready ? (
+      {ready && screen === "home" ? (
+        <Home />
+      ) : ready ? (
         <>
-          <TopBar onProjects={() => setPanel("projects")} onSettings={() => setPanel("settings")} />
+          <TopBar onHome={() => void goHome()} onProjects={() => setPanel("projects")} onSettings={() => setPanel("settings")} />
           <Transport />
           <Timeline />
           <ClipGain />
@@ -119,6 +149,7 @@ export default function Studio() {
           {mixerOpen && <Mixer />}
           <nav aria-label="Navegación" className="safe-b flex shrink-0 items-stretch justify-around border-t border-line bg-[linear-gradient(180deg,#1a121e,#0f0a12)] px-2 pt-1 sm:hidden">
             {([
+              ["home", "Inicio", () => void goHome(), false],
               ["folder", "Proyectos", () => setPanel("projects"), panel === "projects"],
               ["mixer", "Mixer", () => a.useUi.setState({ mixerOpen: !mixerOpen, editor: null }), mixerOpen],
               ["plus", "Pista", () => a.addTrack(), false],
@@ -129,7 +160,7 @@ export default function Studio() {
                 type="button"
                 aria-pressed={active}
                 onClick={onClick}
-                className={`flex min-w-16 flex-col items-center gap-0.5 rounded-lg px-2 py-1.5 text-[10px] font-semibold ${active ? "text-neon" : "text-mute"}`}
+                className={`flex min-w-14 flex-col items-center gap-0.5 rounded-lg px-2 py-1.5 text-[10px] font-semibold ${active ? "text-neon" : "text-mute"}`}
               >
                 <Icon name={icon} size={20} />
                 {label}

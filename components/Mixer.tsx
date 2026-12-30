@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
 import { EFFECT_ORDER, EFFECT_UI, formatFxValue, vocalPreset } from "@/lib/effects";
+import { useUi } from "@/lib/store/actions";
 import { patchTrack, useStore } from "@/lib/store/useProjectStore";
 import { defaultEffects, EffectName, Effects, Track } from "@/lib/types";
 import { Button, Icon, Knob, LevelMeter, Modal, Slider, trackIcon } from "./ui";
@@ -164,6 +165,8 @@ function Channel({ track }: { track: Track }) {
 
 export default function Mixer() {
   const project = useStore((s) => s.project)!;
+  const fxTrackId = useUi((s) => s.fxTrackId);
+  const fxTrack = project.tracks.find((t) => t.id === fxTrackId);
   const { update } = useStore.getState();
   return (
     <section aria-label="Mixer" className="anim-panel shrink-0 border-t border-line bg-[linear-gradient(180deg,#17101b,#100a13)]">
@@ -192,6 +195,7 @@ export default function Mixer() {
           <div className="flex h-[1.55rem] items-center text-[10px] text-mute">WAV · MP3</div>
         </div>
       </div>
+      {fxTrack && <FxEditor track={fxTrack} onClose={() => useUi.setState({ fxTrackId: null })} />}
     </section>
   );
 }
