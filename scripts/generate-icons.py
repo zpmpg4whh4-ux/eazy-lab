@@ -65,10 +65,14 @@ def write_png(path, size):
 if __name__ == "__main__":
     icons = Path(__file__).resolve().parent.parent / "public" / "icons"
     icons.mkdir(parents=True, exist_ok=True)
-    for name, size in [("icon-192.png", 192), ("icon-512.png", 512), ("icon-maskable-512.png", 512)]:
+    for name, size in [("icon-180.png", 180), ("icon-192.png", 192), ("icon-512.png", 512), ("icon-maskable-512.png", 512)]:
         encoded = icons.parent.parent / "assets" / "icons" / f"{name}.b64"
         if encoded.exists():
             (icons / name).write_bytes(base64.b64decode(encoded.read_text()))
             print(f"{icons / name} (logo, desde {encoded.name})")
         else:
             write_png(icons / name, size)
+    favicon = icons.parent.parent / "assets" / "icons" / "favicon.ico.b64"
+    if favicon.exists():
+        (icons.parent / "favicon.ico").write_bytes(base64.b64decode(favicon.read_text()))
+        print(f"{icons.parent / 'favicon.ico'} (logo, desde favicon.ico.b64)")

@@ -15,9 +15,9 @@ export default function manifest(): MetadataRoute.Manifest {
     background_color: "#0A0A0A",
     theme_color: "#0A0A0A",
     icons: [
-      { src: `${base}/icons/icon-192.png`, sizes: "192x192", type: "image/png" },
-      { src: `${base}/icons/icon-512.png`, sizes: "512x512", type: "image/png" },
-      { src: `${base}/icons/icon-maskable-512.png`, sizes: "512x512", type: "image/png", purpose: "maskable" },
+      { src: `${base}/icons/icon-192.png?v=corazon`, sizes: "192x192", type: "image/png" },
+      { src: `${base}/icons/icon-512.png?v=corazon`, sizes: "512x512", type: "image/png" },
+      { src: `${base}/icons/icon-maskable-512.png?v=corazon`, sizes: "512x512", type: "image/png", purpose: "maskable" },
     ],
   };
 }
