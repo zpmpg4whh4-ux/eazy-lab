@@ -26,13 +26,15 @@ export function drawWaveform(
   // Degradado vertical: color de la pista en los extremos, blanco al centro.
   const grad = g.createLinearGradient(0, 0, 0, h);
   grad.addColorStop(0, color);
-  grad.addColorStop(0.5, "#ffffff");
+  grad.addColorStop(0.38, color);
+  grad.addColorStop(0.5, "#ffd7fa");
+  grad.addColorStop(0.62, color);
   grad.addColorStop(1, color);
   g.fillStyle = grad;
   g.shadowColor = color;
-  g.shadowBlur = 5;
+  g.shadowBlur = 2;
 
-  const step = w > 72 ? 3 : 1; // barra de 2px + 1px de aire
+  const step = w > 72 ? 4 : 1; // barra de 2px + 2px de aire, para que se distingan
   const barWidth = step === 3 ? 2 : 1;
   const pad = 3; // respiro arriba/abajo para la etiqueta y el borde
   const maxHalf = Math.max(1, mid - pad);
@@ -43,7 +45,7 @@ export function drawWaveform(
     let peak = 0;
     const samples = 4;
     for (let i = 0; i < samples; i++) peak = Math.max(peak, peakAt(from + ((to - from) * i) / samples));
-    const amp = Math.sqrt(Math.min(1, Math.max(0, peak)));
+    const amp = Math.pow(Math.min(1, Math.max(0, peak)), 0.7);
     const half = Math.max(1, amp * maxHalf);
     const y = mid - half;
     const height = half * 2;

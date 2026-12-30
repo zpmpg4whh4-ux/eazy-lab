@@ -91,7 +91,7 @@ export default function AudioClip({ clip, track, bpm, laneHeight }: { clip: Clip
         left: clip.startBeat * pxPerBeat,
         width,
         height: laneHeight - 8,
-        background: `linear-gradient(180deg, ${track.color}59, rgba(5,5,5,0.72) 55%, ${track.color}40)`,
+        background: `linear-gradient(180deg, ${track.color}38, rgba(5,5,5,0.85) 55%, ${track.color}2e)`,
         touchAction: selected && !track.locked ? "none" : "pan-x pan-y",
       }}
     >
