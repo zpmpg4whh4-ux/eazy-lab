@@ -9,5 +9,5 @@
 //
 // La clave anon es pública por diseño: la seguridad la ponen las
 // políticas RLS de setup.sql. NUNCA pegues aquí la clave service_role.
-export const SUPABASE_URL = "";
-export const SUPABASE_ANON_KEY = "";
+export const SUPABASE_URL = "https://muzkkdjlzvzkmuybwlfj.supabase.co";
+export const SUPABASE_ANON_KEY = "sb_publishable_QFV1CYvJDb5-a5ICGxAt4w_ECyZ1q-9";
