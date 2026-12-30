@@ -344,7 +344,7 @@ export default function Home() {
         ))}
       </nav>
 
-      {publish && <PublishDialog project={publish} onClose={() => setPublish(null)} onPublished={refreshCommunity} />}
+      {publish && <PublishDialog project={publish} onClose={() => setPublish(null)} onPublished={() => { refreshCommunity(); setTimeout(refreshCommunity, 1200); }} />}
     </div>
   );
 }
