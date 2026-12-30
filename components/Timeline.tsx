@@ -7,6 +7,7 @@ import { addNoteClip, addTrack, importFiles, isAudioTrack, useUi } from "@/lib/s
 import { useStore } from "@/lib/store/useProjectStore";
 import AudioClip from "./AudioClip";
 import NoteClipView from "./NoteClipView";
+import { drawWaveform } from "./waveform";
 import TrackHeader from "./TrackHeader";
 import { Button } from "./ui";
 
@@ -19,15 +20,7 @@ function RecordingClip({ pxPerBeat, bpm }: { pxPerBeat: number; bpm: number }) {
   const width = Math.max(2, ((seconds * bpm) / 60) * pxPerBeat);
   const count = rec.peaks.length;
   useEffect(() => {
-    const c = ref.current!;
-    c.width = Math.min(4000, Math.round(width));
-    c.height = 64;
-    const g = c.getContext("2d")!;
-    g.fillStyle = "#fff";
-    for (let x = 0; x < c.width; x++) {
-      const h = Math.max(1, Math.min(1, rec.peaks[Math.floor((x / c.width) * count)] ?? 0) * 64);
-      g.fillRect(x, (64 - h) / 2, 1, h);
-    }
+    drawWaveform(ref.current!, width, LANE - 8, (f) => rec.peaks[Math.floor(f * count)] ?? 0, "#ff2ee6");
   }, [count, width, rec.peaks]);
   return (
     <div data-testid="recording-clip" className="pointer-events-none absolute top-1 z-10 overflow-hidden rounded-md bg-red-600/60" style={{ left: rec.startBeat * pxPerBeat, width, height: LANE - 8 }}>

@@ -4,27 +4,31 @@ import { secToBeats, snapBeat, trimEnd, trimStart } from "@/lib/audio/edit";
 import { peaksCache, useUi } from "@/lib/store/actions";
 import { patchClip, useStore } from "@/lib/store/useProjectStore";
 import { Clip, PEAKS_PER_SECOND, Track } from "@/lib/types";
+import { drawWaveform } from "./waveform";
 
-function Waveform({ clip, width }: { clip: Clip; width: number }) {
+function Waveform({ clip, width, height, color }: { clip: Clip; width: number; height: number; color: string }) {
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     const canvas = ref.current!;
     const data = peaksCache.get(clip.assetId);
-    const w = Math.max(1, Math.min(4000, Math.round(width))); // límite de tamaño de canvas
-    canvas.width = w;
-    canvas.height = 64;
-    const g = canvas.getContext("2d")!;
-    if (!data) return;
-    g.fillStyle = "rgba(255,255,255,.8)";
-    const from = clip.offset * PEAKS_PER_SECOND;
-    const per = (clip.duration * PEAKS_PER_SECOND) / w;
-    for (let x = 0; x < w; x++) {
-      let peak = 0;
-      for (let i = Math.floor(from + x * per); i < from + (x + 1) * per && i < data.peaks.length; i++) peak = Math.max(peak, data.peaks[i]);
-      const h = Math.max(1, Math.min(1, peak * clip.gain) * 64);
-      g.fillRect(x, (64 - h) / 2, 1, h);
+    if (!data) {
+      canvas.width = 1;
+      canvas.height = 1;
+      return;
     }
-  }, [clip.assetId, clip.offset, clip.duration, clip.gain, width]);
+    const from = clip.offset * PEAKS_PER_SECOND;
+    const span = clip.duration * PEAKS_PER_SECOND;
+    drawWaveform(
+      canvas,
+      width,
+      height,
+      (fraction) => {
+        const i = Math.floor(from + fraction * span);
+        return (data.peaks[i] ?? 0) * clip.gain;
+      },
+      color,
+    );
+  }, [clip.assetId, clip.offset, clip.duration, clip.gain, width, height, color]);
   return <canvas ref={ref} className="pointer-events-none h-full w-full" />;
 }
 
@@ -82,17 +86,17 @@ export default function AudioClip({ clip, track, bpm, laneHeight }: { clip: Clip
       data-testid="clip"
       data-name={clip.name}
       onPointerDown={drag("move")}
-      className={`absolute top-1 overflow-hidden rounded-md border ${selected ? "z-10 border-white" : "border-black/40"} ${track.locked ? "cursor-default" : "cursor-grab"}`}
+      className={`absolute top-1 overflow-hidden rounded-md border ${selected ? "z-10 border-neon shadow-[0_0_14px_rgba(255,46,230,0.55)]" : "border-black/40"} ${track.locked ? "cursor-default" : "cursor-grab"}`}
       style={{
         left: clip.startBeat * pxPerBeat,
         width,
         height: laneHeight - 8,
-        background: `${track.color}99`,
+        background: `linear-gradient(180deg, ${track.color}59, rgba(5,5,5,0.72) 55%, ${track.color}40)`,
         touchAction: selected && !track.locked ? "none" : "pan-x pan-y",
       }}
     >
-      <div className="pointer-events-none absolute left-2 top-0 z-10 truncate text-[10px] font-medium drop-shadow">{missing ? "⚠ Audio faltante" : clip.name}</div>
-      <Waveform clip={clip} width={width} />
+      <div className="pointer-events-none absolute left-1.5 top-1 z-10 max-w-[calc(100%-0.75rem)] truncate rounded bg-black/45 px-1.5 py-px text-[10px] font-medium">{missing ? "⚠ Audio faltante" : clip.name}</div>
+      <Waveform clip={clip} width={width} height={laneHeight - 8} color={track.color} />
       {!track.locked && selected && width > 24 && (
         <>
           <div data-testid="trim-start" onPointerDown={drag("start")} className="absolute inset-y-0 left-0 w-3 cursor-ew-resize touch-none bg-white/60" />
