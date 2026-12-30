@@ -151,7 +151,7 @@ export default function DrumMachine({ track }: { track: Track }) {
                   aria-label={`${name} paso ${i + 1}`}
                   aria-pressed={pattern.steps[id][i]}
                   onClick={() => commit(editPattern((p) => ({ ...p, steps: { ...p.steps, [id]: p.steps[id].map((v, j) => (j === i ? !v : v)) } })))}
-                  className={`h-9 rounded sm:h-8 sm:w-8 ${i % 4 === 0 ? "sm:ml-1" : ""} ${pattern.steps[id][i] ? "bg-violet" : "bg-[#25252b]"} ${step === i ? "ring-2 ring-violet-soft" : ""}`}
+                  className={`h-9 rounded sm:h-8 sm:w-8 ${i % 4 === 0 ? "sm:ml-1" : ""} ${pattern.steps[id][i] ? "bg-violet shadow-[0_0_10px_rgba(255,46,230,0.7)]" : "bg-[#2a1226]"} ${step === i ? "ring-2 ring-violet-soft" : ""}`}
                 />
               ))}
               </div>

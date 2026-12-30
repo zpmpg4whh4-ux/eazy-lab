@@ -243,13 +243,13 @@ export function createTemplateProject(templateId: string): Project {
   const preset = presetById(template.presetId)!;
   const pattern = patternFromPreset(preset);
 
-  const drums = track({ name: "Batería", color: "#7C3AED", kind: "drum", kit: defaultKit(), volume: 0.85 });
-  const bass = track({ name: "808 / Bajo", color: "#DB2777", kind: "synth", synth: synth808(), volume: 0.9 });
+  const drums = track({ name: "Batería", color: "#FF2EE6", kind: "drum", kit: defaultKit(), volume: 0.85 });
+  const bass = track({ name: "808 / Bajo", color: "#B800A8", kind: "synth", synth: synth808(), volume: 0.9 });
   const melodyFx = defaultEffects();
   melodyFx.delay = { on: true, time: 0.375, feedback: 0.3, mix: 0.22 };
   melodyFx.reverb = { on: true, decay: 2, mix: 0.18 };
-  const melody = track({ name: "Melodía", color: "#0EA5E9", kind: "synth", synth: synthMelody(), fx: melodyFx, volume: 0.75 });
-  const voice = track({ name: "Voz", color: "#F59E0B", kind: "audio", volume: 0.9 });
+  const melody = track({ name: "Melodía", color: "#A78BFA", kind: "synth", synth: synthMelody(), fx: melodyFx, volume: 0.75 });
+  const voice = track({ name: "Voz", color: "#FF7DF0", kind: "audio", volume: 0.9 });
 
   return {
     ...newProject(template.projectName),

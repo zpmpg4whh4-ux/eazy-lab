@@ -21,7 +21,7 @@ function Meter({ trackId }: { trackId: string | null }) {
   }, [trackId]);
   return (
     <div className="flex h-24 w-2 items-end overflow-hidden rounded bg-black" aria-label="Medidor de señal">
-      <div ref={ref} className="w-full bg-violet-soft" />
+      <div ref={ref} className="w-full bg-[linear-gradient(to_top,#b800a8,#ff2ee6,#ff7df0)]" />
     </div>
   );
 }

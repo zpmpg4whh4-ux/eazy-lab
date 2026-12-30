@@ -2,11 +2,11 @@
 
 @theme {
   --color-ink: #0a0a0a;
-  --color-panel: #141414;
-  --color-line: #2a2a2a;
-  --color-mute: #9a97a3;
-  --color-violet: #7c3aed;
-  --color-violet-soft: #a78bfa;
+  --color-panel: #170a15;
+  --color-line: #3d1a36;
+  --color-mute: #c4a6bf;
+  --color-violet: #d900c9;
+  --color-violet-soft: #ff7df0;
   --color-neon: #ff2ee6;
   --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 }
@@ -22,12 +22,14 @@
 }
 
 body {
-  background: #0a0a0a;
+  background:
+    radial-gradient(60rem 30rem at 50% -10%, rgba(255, 0, 229, 0.14), transparent 60%),
+    #050505;
   color: #f4f2f8;
   overscroll-behavior: none;
 }
 input[type="range"] {
-  accent-color: #7c3aed;
+  accent-color: #ff2ee6;
   min-width: 0;
 }
 
@@ -42,20 +44,23 @@ input[type="range"] {
     min-width: 2.25rem;
     padding: 0 0.6rem;
     border-radius: 0.5rem;
-    background: #1f1f23;
+    background: #251024;
+    border: 1px solid #3d1a36;
     font-size: 0.8rem;
     cursor: pointer;
     transition: background 0.15s;
   }
   .btn:hover:not(:disabled) {
-    background: #2c2838;
+    background: #3a1733;
   }
   .btn:disabled {
     opacity: 0.35;
     cursor: default;
   }
   .btn-active {
-    background: #7c3aed !important;
+    background: linear-gradient(135deg, #ff2ee6, #b800a8) !important;
+    border-color: #ff7df0;
+    box-shadow: 0 0 12px rgba(255, 46, 230, 0.55);
     color: white;
   }
   .btn.mini {
@@ -67,8 +72,8 @@ input[type="range"] {
   .field {
     min-height: 2.25rem;
     border-radius: 0.5rem;
-    border: 1px solid #2a2a2a;
-    background: #0a0a0a;
+    border: 1px solid #3d1a36;
+    background: #0d050c;
     padding: 0 0.5rem;
     font-size: 0.85rem;
   }
@@ -76,10 +81,10 @@ input[type="range"] {
     width: 1px;
     height: 1.5rem;
     flex-shrink: 0;
-    background: #2a2a2a;
+    background: #3d1a36;
   }
   .lane {
-    background-image: linear-gradient(to right, #2a2a2a 1px, transparent 1px), linear-gradient(to right, #171717 1px, transparent 1px);
+    background-image: linear-gradient(to right, #3d1a36 1px, transparent 1px), linear-gradient(to right, #1d0d1a 1px, transparent 1px);
   }
   .fader {
     writing-mode: vertical-lr;
@@ -94,4 +99,16 @@ input[type="range"] {
     animation: none !important;
     transition: none !important;
   }
+}
+
+::selection {
+  background: #ff2ee6;
+  color: white;
+}
+:focus-visible {
+  outline: 2px solid #ff7df0;
+  outline-offset: 1px;
+}
+* {
+  scrollbar-color: #7a1a6e #0d050c;
 }

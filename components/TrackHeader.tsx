@@ -12,7 +12,7 @@ export default function TrackHeader({ track, height }: { track: Track; height: n
     <div
       data-testid="track-header"
       onPointerDown={() => select(useStore.getState().selectedClip, track.id)}
-      className={`sticky left-0 z-20 flex w-[var(--head)] shrink-0 flex-col justify-center gap-1 border-b border-r border-line px-2 ${selected ? "bg-[#221a33]" : "bg-panel"}`}
+      className={`sticky left-0 z-20 flex w-[var(--head)] shrink-0 flex-col justify-center gap-1 border-b border-r border-line px-2 ${selected ? "bg-[#33102c]" : "bg-panel"}`}
       style={{ height, borderLeft: `3px solid ${track.color}` }}
     >
       <div className="flex items-center gap-1">

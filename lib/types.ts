@@ -127,7 +127,7 @@ export interface Asset {
 }
 
 export const PEAKS_PER_SECOND = 100;
-export const COLORS = ["#7C3AED", "#A78BFA", "#DB2777", "#0EA5E9", "#10B981", "#F59E0B", "#EF4444"];
+export const COLORS = ["#FF2EE6", "#FF7DF0", "#DB2777", "#A78BFA", "#0EA5E9", "#10B981", "#F59E0B"];
 export const KEYS = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"].flatMap((n) => [`${n} mayor`, `${n} menor`]);
 
 export const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 10);

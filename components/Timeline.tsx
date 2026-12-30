@@ -117,7 +117,7 @@ export default function Timeline() {
         <div className="sticky left-0 w-[var(--head)] p-2">
           <Button className="w-full" onClick={addTrack}>+ Añadir pista</Button>
         </div>
-        <div ref={playhead} data-testid="playhead" className="pointer-events-none absolute bottom-0 top-0 z-10 w-px bg-violet-soft" style={{ left: "var(--head)" }} />
+        <div ref={playhead} data-testid="playhead" className="pointer-events-none absolute bottom-0 top-0 z-10 w-px bg-neon shadow-[0_0_8px_rgba(255,46,230,0.9)]" style={{ left: "var(--head)" }} />
       </div>
     </div>
   );
