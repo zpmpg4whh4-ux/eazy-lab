@@ -1,17 +1,19 @@
 // Cadena de efectos. Para añadir uno: su tipo en Effects, una fábrica aquí y sus controles en EFFECT_UI.
 // Funciona igual en AudioContext (tiempo real) y OfflineAudioContext (exportación).
 import { EffectName, Effects } from "../types";
+import { autotuneReady, parseKey } from "./autotune";
 
 export interface FxNode {
   input: AudioNode;
   output: AudioNode;
-  update(params: Record<string, number | boolean>): void;
+  update(params: Record<string, unknown>): void;
   dispose(): void;
 }
 
-export const EFFECT_ORDER: EffectName[] = ["filter", "distortion", "eq", "compressor", "delay", "reverb"];
+export const EFFECT_ORDER: EffectName[] = ["autotune", "filter", "distortion", "eq", "compressor", "delay", "reverb"];
 
 export const EFFECT_UI: Record<EffectName, { label: string; params: [key: string, label: string, min: number, max: number, step: number][] }> = {
+  autotune: { label: "Autotune (tonalidad del proyecto)", params: [["retune", "Velocidad", 0, 1, 0.01], ["amount", "Corrección", 0, 1, 0.01], ["mix", "Mezcla", 0, 1, 0.01]] },
   filter: { label: "Filtro", params: [["type", "Bajo / Alto", 0, 1, 1], ["freq", "Frecuencia (Hz)", 40, 16000, 10], ["q", "Resonancia", 0.1, 12, 0.1]] },
   distortion: { label: "Distorsión", params: [["amount", "Cantidad", 0, 1, 0.01]] },
   eq: { label: "Ecualizador", params: [["low", "Graves (dB)", -18, 18, 0.5], ["mid", "Medios (dB)", -18, 18, 0.5], ["high", "Agudos (dB)", -18, 18, 0.5]] },
@@ -67,9 +69,33 @@ function wetDry(ctx: BaseAudioContext, build: (send: GainNode, wet: GainNode) =>
   return { input, output, wet, dispose };
 }
 
-export function createEffect<K extends EffectName>(ctx: BaseAudioContext, name: K, initial: Effects[K]): FxNode {
+export function createEffect<K extends EffectName>(ctx: BaseAudioContext, name: K, initial: Effects[K], key = "C menor"): FxNode {
+  let currentKey = key;
   let fx: FxNode;
   switch (name) {
+    case "autotune": {
+      if (autotuneReady(ctx)) {
+        const node = new AudioWorkletNode(ctx, "eazy-autotune", { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [2] });
+        fx = chain([node], (p) => {
+          const { root, minor } = parseKey(currentKey);
+          const values: Record<string, number> = {
+            retune: p.retune as number,
+            amount: p.amount as number,
+            mix: p.mix as number,
+            root,
+            minor: minor ? 1 : 0,
+          };
+          for (const [param, value] of Object.entries(values)) {
+            const audioParam = node.parameters.get(param);
+            if (audioParam) set(audioParam, value, ctx);
+          }
+        });
+      } else {
+        // Sin AudioWorklet registrado: pasa la señal seca (ver registerAutotune).
+        fx = chain([ctx.createGain()], () => {});
+      }
+      break;
+    }
     case "filter": {
       const f = ctx.createBiquadFilter();
       fx = chain([f], (p) => {
@@ -147,6 +173,11 @@ export function createEffect<K extends EffectName>(ctx: BaseAudioContext, name: 
       };
     }
   }
+  const baseUpdate = fx.update;
+  fx.update = (p) => {
+    if (typeof p.__key === "string") currentKey = p.__key;
+    baseUpdate(p);
+  };
   fx.update(initial);
   return fx;
 }
@@ -155,4 +186,20 @@ export function createEffect<K extends EffectName>(ctx: BaseAudioContext, name: 
 export function fxTail(fx: Effects) {
   const delay = fx.delay.on ? Math.min(12, fx.delay.time * (1 + Math.log(0.001) / Math.log(Math.max(0.01, fx.delay.feedback)))) : 0;
   return (fx.reverb.on ? fx.reverb.decay : 0) + delay;
+}
+
+/**
+ * Preset «Voz EAZY»: cadena vocal de trap/reguetón de un toque.
+ * El delay va a corchea con puntillo según el BPM del proyecto.
+ */
+export function vocalPreset(bpm: number): Effects {
+  return {
+    autotune: { on: true, retune: 0.85, amount: 1, mix: 1 },
+    filter: { on: true, type: 1, freq: 80, q: 0.7 },
+    distortion: { on: false, amount: 0.3 },
+    eq: { on: true, low: -3, mid: 1, high: 2.5 },
+    compressor: { on: true, threshold: -18, ratio: 3, attack: 0.01, release: 0.18 },
+    delay: { on: true, time: Math.min(1.5, (60 / Math.max(40, bpm)) * 0.75), feedback: 0.28, mix: 0.14 },
+    reverb: { on: true, decay: 1.9, mix: 0.16 },
+  };
 }

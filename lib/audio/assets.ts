@@ -1,6 +1,7 @@
 // Archivos de audio: se guardan sus bytes (no URLs temporales) en IndexedDB.
 import { db } from "../db/db";
 import { Asset, PEAKS_PER_SECOND, uid } from "../types";
+import { encodeWav } from "./wav";
 import { engine } from "./engine";
 
 function computePeaks(buffer: AudioBuffer) {
@@ -57,4 +58,10 @@ export async function loadAssets(assetIds: string[]): Promise<number> {
     }
   }
   return failed;
+}
+
+/** Guarda audio generado en la app (p. ej. un clip estirado) como asset WAV. */
+export async function createAssetFromChannels(channels: Float32Array[], sampleRate: number, name: string): Promise<Asset> {
+  const blob = new Blob([encodeWav(channels, sampleRate)], { type: "audio/wav" });
+  return createAsset(blob, name);
 }

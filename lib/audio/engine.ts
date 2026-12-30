@@ -1,10 +1,12 @@
 // Motor central. Todo el audio se programa sobre AudioContext.currentTime; el setInterval solo
 // "rellena la agenda" con antelación, por lo que su imprecisión no afecta a la sincronía.
-import { playDrum } from "../instruments/drumMachine";
+import { playDrum, playSample } from "../instruments/drumMachine";
 import { playNote } from "../instruments/synthesizer";
 import { Clip, DrumSound, PATTERN_BEATS, Project } from "../types";
+import { registerAutotune } from "../effects/autotune";
 import { beatsToSec, secToBeats } from "./edit";
 import { Mixer } from "./mixer";
+import { applyClipGain } from "./fades";
 import { eventsInRange, NoteEvent, noteEventsInRange } from "./scheduler";
 
 const LOOKAHEAD = 1.5; // segundos (holgado porque las pestañas en segundo plano frenan los timers)
@@ -37,6 +39,7 @@ class AudioEngine {
   async init(): Promise<AudioContext> {
     if (!this.ctx) {
       this.ctx = new AudioContext({ latencyHint: "interactive" });
+      await registerAutotune(this.ctx); // si falla, el autotune deja pasar la señal seca
       this.mixer = new Mixer(this.ctx);
       if (this.project) this.mixer.sync(this.project);
       // Al ocultar la pestaña los timers se frenan: se agenda más audio de inmediato.
@@ -227,7 +230,15 @@ class AudioEngine {
     if (!out || !track) return;
     if (at < ctx.currentTime - 0.1) return; // demasiado tarde: mejor omitir que sonar fuera de tiempo
     const when = Math.max(at, ctx.currentTime);
-    const voices = ev.sound ? playDrum(ctx, out, ev.sound, ev.velocity, when) : track.synth ? playNote(ctx, out, track.synth, ev.pitch!, ev.velocity, when, duration) : [];
+    const sampleId = ev.sound ? track.kit?.[ev.sound]?.sampleAssetId : undefined;
+    const sampleBuffer = sampleId ? this.buffers.get(sampleId) : undefined;
+    const voices = ev.sound
+      ? sampleBuffer
+        ? playSample(ctx, out, sampleBuffer, ev.velocity, when)
+        : playDrum(ctx, out, ev.sound, ev.velocity, when)
+      : track.synth
+        ? playNote(ctx, out, track.synth, ev.pitch!, ev.velocity, when, duration)
+        : [];
     for (const v of voices) {
       this.sources.add(v);
       v.addEventListener("ended", () => this.sources.delete(v));
@@ -237,11 +248,11 @@ class AudioEngine {
   private scheduleClips(seg: Segment) {
     const p = this.current();
     for (const ev of eventsInRange(p.clips, p.bpm, seg.from, seg.to)) {
-      this.startClip(ev.clip, seg.at + ev.delay, ev.offset, ev.duration);
+      this.startClip(ev.clip, seg.at + ev.delay, ev.offset, ev.duration, ev.elapsed);
     }
   }
 
-  private startClip(clip: Clip, at: number, offset: number, duration: number) {
+  private startClip(clip: Clip, at: number, offset: number, duration: number, elapsed: number) {
     const ctx = this.ctx!;
     const buffer = this.buffers.get(clip.assetId);
     const out = this.mixer!.input(clip.trackId);
@@ -252,7 +263,7 @@ class AudioEngine {
     const src = ctx.createBufferSource();
     src.buffer = buffer;
     const gain = ctx.createGain();
-    gain.gain.value = clip.gain;
+    applyClipGain(gain.gain, at + late, duration - late, clip, elapsed + late);
     src.connect(gain);
     gain.connect(out);
     src.onended = () => {

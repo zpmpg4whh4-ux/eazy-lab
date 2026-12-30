@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { engine } from "@/lib/audio/engine";
 import { db } from "@/lib/db/db";
 import * as a from "@/lib/store/actions";
@@ -17,6 +17,8 @@ export default function DrumMachine({ track }: { track: Track }) {
   const pattern = patterns.find((p) => p.id === patternId) ?? patterns[0];
   const kit = track.kit ?? defaultKit();
   const [library, setLibrary] = useState<Pattern[]>([]);
+  const sampleInput = useRef<HTMLInputElement>(null);
+  const [sampleFor, setSampleFor] = useState<DrumSound | null>(null);
   const [step, setStep] = useState<number | null>(null);
   const [auditioning, setAuditioning] = useState(false);
   const refresh = () => db.patterns.orderBy("name").toArray().then(setLibrary).catch(() => notify("No se pudo leer la biblioteca de patrones.", true));
@@ -76,6 +78,18 @@ export default function DrumMachine({ track }: { track: Track }) {
 
   return (
     <div data-testid="drum-machine" className="min-h-0 flex-1 overflow-auto p-2">
+      <input
+        ref={sampleInput}
+        type="file"
+        accept="audio/*"
+        className="hidden"
+        aria-label="Archivo de sample"
+        onChange={(e) => {
+          const file = e.target.files?.[0];
+          e.target.value = "";
+          if (file && sampleFor) void a.loadPadSample(track.id, sampleFor, file);
+        }}
+      />
       <div className="mb-2 flex flex-wrap items-center gap-2">
         <Button className={auditioning ? "btn-active" : ""} onClick={() => a.togglePattern(pattern.id, track.id)} aria-label={auditioning ? "Detener patrón" : "Reproducir patrón"}>
           <Icon name={auditioning ? "stop" : "play"} /> Patrón
@@ -135,11 +149,25 @@ export default function DrumMachine({ track }: { track: Track }) {
         <div className="space-y-2 sm:w-max sm:space-y-1">
           {DRUM_SOUNDS.map(({ id, name }) => (
             <div key={id} data-testid={`row-${id}`} className="flex flex-col gap-1 sm:flex-row sm:items-center">
-              <div className="flex items-center gap-1 bg-panel pr-1 sm:sticky sm:left-0 sm:z-10 sm:w-40">
+              <div className="flex items-center gap-1 bg-panel pr-1 sm:sticky sm:left-0 sm:z-10 sm:w-64">
                 <button type="button" className="w-16 truncate text-left text-xs" onClick={() => engine.auditionNote(track.id, { sound: id }, kit[id].volume)}>
                   {name}
                 </button>
                 <Button className="mini" active={kit[id].mute} aria-label={`Silenciar ${name}`} onClick={() => commit(setKit(id, { mute: !kit[id].mute }))}>M</Button>
+                <Button
+                  className="mini max-w-24 truncate"
+                  active={!!kit[id].sampleAssetId}
+                  aria-label={`Sample propio para ${name}`}
+                  title={kit[id].sampleName ? `Sample: ${kit[id].sampleName}. Toca para cambiarlo` : "Cargar un sample propio para este pad"}
+                  onClick={() => { setSampleFor(id); sampleInput.current?.click(); }}
+                >
+                  {kit[id].sampleName ? `♪ ${kit[id].sampleName}` : "Sample"}
+                </Button>
+                {kit[id].sampleAssetId && (
+                  <Button className="mini" aria-label={`Volver al sonido sintetizado de ${name}`} title="Volver al sonido sintetizado" onClick={() => a.clearPadSample(track.id, id)}>
+                    ↺
+                  </Button>
+                )}
                 <Slider aria-label={`Volumen ${name}`} className="w-28 sm:w-14" min={0} max={1.2} step={0.01} value={kit[id].volume} onValue={(v) => update(setKit(id, { volume: v }))} />
               </div>
               {/* En el móvil, dos filas de 8 para ver el compás completo. */}

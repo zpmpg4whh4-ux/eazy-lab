@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
-import { exportWav, useUi } from "@/lib/store/actions";
+import { exportMp3, exportWav, useUi } from "@/lib/store/actions";
 import { useStore } from "@/lib/store/useProjectStore";
 import { KEYS } from "@/lib/types";
 import { Button, Icon } from "./ui";
@@ -77,8 +77,11 @@ export default function TopBar({ onProjects, onSettings }: { onProjects: () => v
         <Button onClick={onSettings} aria-label="Configuración" title="Configuración">
           <Icon name="settings" />
         </Button>
-        <Button className="!bg-violet text-white" onClick={exportWav} disabled={!!busy}>
+        <Button className="!bg-violet text-white" onClick={exportWav} disabled={!!busy} title="Exportar mezcla en WAV">
           <Icon name="export" /> WAV
+        </Button>
+        <Button className="!bg-violet text-white" onClick={exportMp3} disabled={!!busy} title="Exportar mezcla en MP3 (192 kbps)">
+          <Icon name="export" /> MP3
         </Button>
       </div>
     </header>

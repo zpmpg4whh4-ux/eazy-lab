@@ -71,7 +71,7 @@ describe("compatibilidad", () => {
   it("migra un proyecto v0.1 sin perder datos", () => {
     const { noteClips, patterns, ...old } = newProject("viejo");
     const m = migrate({ ...old, schema: 1 } as Project);
-    expect(m).toMatchObject({ schema: 2, name: "viejo", noteClips: [], patterns: [] });
-    expect(m.tracks).toBe(old.tracks);
+    expect(m).toMatchObject({ schema: 3, name: "viejo", noteClips: [], patterns: [] });
+    expect(m.tracks[0].fx.autotune.on).toBe(false);
   });
 });

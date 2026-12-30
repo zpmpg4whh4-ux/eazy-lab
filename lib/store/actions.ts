@@ -1,12 +1,16 @@
 // Acciones compartidas entre botones y atajos de teclado.
 import { create } from "zustand";
-import { createAsset, peaksCache } from "../audio/assets";
-import { clipEndBeat, secToBeats, snapBeat, splitClip, splitNoteClip } from "../audio/edit";
+import { createAsset, createAssetFromChannels, peaksCache } from "../audio/assets";
+import { makeBackup, parseBackup } from "../audio/backup";
+import { encodeMp3 } from "../audio/mp3";
+import { timeStretch } from "../audio/stretch";
+import { db } from "../db/db";
+import { beatsToSec, clipEndBeat, secToBeats, snapBeat, splitClip, splitNoteClip } from "../audio/edit";
 import { engine } from "../audio/engine";
 import { renderMix } from "../audio/exporter";
 import { Recording } from "../audio/recorder";
-import { Clip, defaultKit, defaultSynth, newPattern, NoteClip, newTrack, PATTERN_BEATS, Project, TrackKind, uid } from "../types";
-import { useStore } from "./useProjectStore";
+import { Clip, defaultKit, DrumSound, defaultSynth, newPattern, NoteClip, newTrack, PATTERN_BEATS, Project, projectAssetIds, TrackKind, uid } from "../types";
+import { patchClip, patchTrack, useStore } from "./useProjectStore";
 
 interface Ui {
   playing: boolean;
@@ -363,17 +367,141 @@ export function download(blob: Blob, name: string) {
   setTimeout(() => URL.revokeObjectURL(a.href), 30000);
 }
 
-export async function exportWav() {
+const fileBase = (name: string) => name.replace(/[^\p{L}\p{N} _.-]/gu, "").trim() || "mezcla";
+
+export async function exportMix(format: "wav" | "mp3") {
   const p = store().project;
   if (!p || useUi.getState().busy) return;
-  useUi.setState({ busy: "Renderizando WAV…" });
+  useUi.setState({ busy: `Renderizando ${format.toUpperCase()}…` });
   try {
-    const { blob, peak } = await renderMix(p, (id) => engine.getBuffer(id));
-    download(blob, `${p.name.replace(/[^\p{L}\p{N} _.-]/gu, "").trim() || "mezcla"}.wav`);
-    if (peak > 1) store().notify("WAV exportado, pero la mezcla satura. Baja el volumen master y vuelve a exportar.", true);
-    else store().notify("WAV exportado.");
+    const { blob, peak, channels, sampleRate } = await renderMix(p, (id) => engine.getBuffer(id));
+    const out = format === "wav" ? blob : await encodeMp3(channels, sampleRate, 192);
+    download(out, `${fileBase(p.name)}.${format}`);
+    if (peak > 1) store().notify(`${format.toUpperCase()} exportado, pero la mezcla satura. Baja el volumen master y vuelve a exportar.`, true);
+    else store().notify(`${format.toUpperCase()} exportado.`);
   } catch (e) {
     store().notify(`La exportación falló: ${(e as Error).message}`, true);
+  } finally {
+    useUi.setState({ busy: null });
+  }
+}
+
+export const exportWav = () => exportMix("wav");
+export const exportMp3 = () => exportMix("mp3");
+
+/** Descarga el proyecto actual como archivo .eazylab (proyecto + audios). */
+export async function exportBackup(target?: Project) {
+  const p = target ?? store().project;
+  if (!p || useUi.getState().busy) return;
+  useUi.setState({ busy: "Preparando respaldo…" });
+  try {
+    await store().flush();
+    const ids = [...new Set(projectAssetIds(p))];
+    const assets = await db.assets.bulkGet(ids);
+    const missing = ids.filter((_, i) => !assets[i]);
+    if (missing.length) throw new Error(`Faltan ${missing.length} archivo(s) de audio del proyecto.`);
+    const backup = makeBackup(p, assets as NonNullable<(typeof assets)[number]>[]);
+    download(new Blob([JSON.stringify(backup)], { type: "application/json" }), `${fileBase(p.name)}.eazylab`);
+    store().notify("Respaldo .eazylab descargado.");
+  } catch (e) {
+    fail(e);
+  } finally {
+    useUi.setState({ busy: null });
+  }
+}
+
+/** Importa un .eazylab como proyecto nuevo (nunca pisa el actual) y lo abre. */
+export async function importBackup(file: File) {
+  if (useUi.getState().busy) return;
+  useUi.setState({ busy: "Importando respaldo…" });
+  try {
+    const { project, assets } = parseBackup(await file.text());
+    await db.transaction("rw", db.projects, db.assets, async () => {
+      await db.assets.bulkAdd(assets);
+      await db.projects.add(project);
+    });
+    await store().open(project);
+    store().notify(`Respaldo importado: "${project.name}".`);
+  } catch (e) {
+    fail(e);
+  } finally {
+    useUi.setState({ busy: null });
+  }
+}
+
+/** Carga un sample propio en un pad de la drum machine (sampler). */
+export async function loadPadSample(trackId: string, sound: DrumSound, file: File) {
+  const projectId = store().project?.id;
+  useUi.setState({ busy: "Cargando sample…" });
+  try {
+    const asset = await createAsset(file, file.name.replace(/\.[^.]+$/, ""));
+    if (store().project?.id !== projectId) return;
+    const track = store().project!.tracks.find((t) => t.id === trackId);
+    if (!track) return;
+    const kit = { ...(track.kit ?? defaultKit()) };
+    kit[sound] = { ...kit[sound], sampleAssetId: asset.id, sampleName: asset.name };
+    store().commit(patchTrack(trackId, { kit }));
+    store().notify(`Sample "${asset.name}" cargado.`);
+    void engine.auditionNote(trackId, { sound }, kit[sound].volume);
+  } catch (e) {
+    fail(e);
+  } finally {
+    useUi.setState({ busy: null });
+  }
+}
+
+/** Vuelve un pad al sonido sintetizado. */
+export function clearPadSample(trackId: string, sound: DrumSound) {
+  const track = store().project?.tracks.find((t) => t.id === trackId);
+  if (!track?.kit) return;
+  const kit = { ...track.kit };
+  const { sampleAssetId: _id, sampleName: _name, ...pad } = kit[sound];
+  kit[sound] = pad;
+  store().commit(patchTrack(trackId, { kit }));
+}
+
+/**
+ * Estira el clip seleccionado para que ocupe `bars` compases exactos al BPM
+ * actual, sin cambiar el tono (WSOLA). El resultado es un asset nuevo;
+ * el clip conserva posición, ganancia y fades.
+ */
+export async function stretchSelectedToBars(bars: number) {
+  const sel = selected();
+  if (!sel?.clip || useUi.getState().busy) return;
+  const { p, clip } = sel;
+  const target = beatsToSec(bars * 4, p.bpm);
+  const ratio = target / clip.duration;
+  if (ratio < 0.4 || ratio > 2.5) {
+    store().notify(`Estirar de ${clip.duration.toFixed(2)} s a ${target.toFixed(2)} s es demasiado (máx. ×2.5).`, true);
+    return;
+  }
+  const buffer = engine.getBuffer(clip.assetId);
+  if (!buffer) return store().notify("Falta el audio del clip.", true);
+  useUi.setState({ busy: "Estirando audio…" });
+  try {
+    // Solo el tramo visible del clip.
+    const sr = buffer.sampleRate;
+    const from = Math.floor(clip.offset * sr);
+    const frames = Math.floor(clip.duration * sr);
+    const channels = Array.from({ length: buffer.numberOfChannels }, (_, ch) =>
+      buffer.getChannelData(ch).slice(from, from + frames),
+    );
+    const stretched = timeStretch(channels, ratio);
+    const asset = await createAssetFromChannels(stretched, sr, `${clip.name} (${bars} compás${bars > 1 ? "es" : ""})`);
+    if (store().project?.id !== p.id) return;
+    store().commit(
+      patchClip(clip.id, {
+        assetId: asset.id,
+        name: asset.name,
+        offset: 0,
+        duration: asset.duration,
+        fadeIn: Math.min(clip.fadeIn ?? 0, asset.duration / 2),
+        fadeOut: Math.min(clip.fadeOut ?? 0, asset.duration / 2),
+      }),
+    );
+    store().notify(`Clip estirado a ${bars} compás${bars > 1 ? "es" : ""} sin cambiar el tono.`);
+  } catch (e) {
+    fail(e);
   } finally {
     useUi.setState({ busy: null });
   }

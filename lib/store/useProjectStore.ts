@@ -2,7 +2,7 @@ import { create } from "zustand";
 import { loadAssets } from "../audio/assets";
 import { engine } from "../audio/engine";
 import { db, listProjects, saveProject } from "../db/db";
-import { Clip, migrate, newProject, NoteClip, Project, SCHEMA_VERSION, Track } from "../types";
+import { Clip, migrate, newProject, NoteClip, Project, projectAssetIds, SCHEMA_VERSION, Track } from "../types";
 
 export type SaveStatus = "saved" | "saving" | "error";
 
@@ -91,7 +91,7 @@ export const useStore = create<State>((set, get) => {
       await get().flush();
       if (raw.schema > SCHEMA_VERSION) throw new Error("Proyecto creado con una versión más nueva.");
       const p = migrate(raw);
-      const failed = await loadAssets(p.clips.map((c) => c.assetId));
+      const failed = await loadAssets(projectAssetIds(p));
       engine.stop();
       engine.sync(p);
       localStorage.setItem(LAST, p.id);
@@ -121,7 +121,7 @@ export const useStore = create<State>((set, get) => {
       const { past, future, project } = get();
       const prev = past[past.length - 1];
       if (!prev || !project) return;
-      void loadAssets(prev.clips.map((c) => c.assetId));
+      void loadAssets(projectAssetIds(prev));
       apply(prev, { past: past.slice(0, -1), future: [project, ...future], selectedClip: null });
     },
     redo() {

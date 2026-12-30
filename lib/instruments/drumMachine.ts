@@ -80,3 +80,22 @@ export function playDrum(ctx: BaseAudioContext, out: AudioNode, sound: DrumSound
   }
   return voices;
 }
+
+/** Sample propio de un pad del sampler: suena tal cual, con su volumen. */
+export function playSample(
+  ctx: BaseAudioContext,
+  out: AudioNode,
+  buffer: AudioBuffer,
+  velocity: number,
+  at: number,
+): AudioScheduledSourceNode[] {
+  const src = ctx.createBufferSource();
+  src.buffer = buffer;
+  const g = ctx.createGain();
+  g.gain.value = Math.max(0, velocity);
+  src.connect(g);
+  g.connect(out);
+  src.addEventListener("ended", () => g.disconnect());
+  src.start(at);
+  return [src];
+}

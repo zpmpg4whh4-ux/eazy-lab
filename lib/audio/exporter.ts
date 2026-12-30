@@ -1,8 +1,10 @@
 import { fxTail } from "../effects";
-import { playDrum } from "../instruments/drumMachine";
+import { registerAutotune } from "../effects/autotune";
+import { playDrum, playSample } from "../instruments/drumMachine";
 import { playNote } from "../instruments/synthesizer";
 import { Project } from "../types";
 import { beatsToSec } from "./edit";
+import { applyClipGain } from "./fades";
 import { Mixer } from "./mixer";
 import { eventsInRange, isAudible, noteEventsInRange, songEndBeat } from "./scheduler";
 import { encodeWav } from "./wav";
@@ -17,19 +19,25 @@ export async function renderMix(p: Project, buffers: (assetId: string) => AudioB
   if (!clips.length && !notes.length) throw new Error("No hay audio audible para exportar (revisa clips, Mute y Solo).");
   const missing = clips.find((c) => !buffers(c.assetId));
   if (missing) throw new Error(`Falta el audio del clip "${missing.name}".`);
+  const missingSample = p.tracks
+    .filter((t) => isAudible(p, t.id))
+    .flatMap((t) => Object.values(t.kit ?? {}))
+    .find((pad) => pad.sampleAssetId && !buffers(pad.sampleAssetId));
+  if (missingSample) throw new Error(`Falta el sample "${missingSample.sampleName ?? "del sampler"}".`);
 
   const tail =
     0.1 +
     Math.max(0, ...p.tracks.filter((t) => isAudible(p, t.id)).map((t) => fxTail(t.fx) + (t.kind === "synth" ? (t.synth?.release ?? 0) : t.kind === "drum" ? 0.5 : 0)));
   const seconds = beatsToSec(songEndBeat({ ...p, clips, noteClips }), p.bpm) + tail;
   const ctx = new OfflineAudioContext(2, Math.ceil(seconds * SAMPLE_RATE), SAMPLE_RATE);
+  await registerAutotune(ctx); // en navegadores sin worklet offline, la voz sale sin corregir
   const mixer = new Mixer(ctx);
   mixer.sync(p);
   for (const ev of eventsInRange(clips, p.bpm, 0)) {
     const src = ctx.createBufferSource();
     src.buffer = buffers(ev.clip.assetId)!;
     const gain = ctx.createGain();
-    gain.gain.value = ev.clip.gain;
+    applyClipGain(gain.gain, ev.delay, ev.duration, ev.clip, ev.elapsed);
     src.connect(gain);
     gain.connect(mixer.input(ev.clip.trackId)!);
     src.start(ev.delay, ev.offset, ev.duration);
@@ -37,12 +45,17 @@ export async function renderMix(p: Project, buffers: (assetId: string) => AudioB
   for (const ev of notes) {
     const track = p.tracks.find((t) => t.id === ev.trackId)!;
     const at = beatsToSec(ev.beat, p.bpm);
-    if (ev.sound) playDrum(ctx, mixer.input(ev.trackId)!, ev.sound, ev.velocity, at);
+    if (ev.sound) {
+      const sampleId = track.kit?.[ev.sound]?.sampleAssetId;
+      const sampleBuffer = sampleId ? buffers(sampleId) : undefined;
+      if (sampleBuffer) playSample(ctx, mixer.input(ev.trackId)!, sampleBuffer, ev.velocity, at);
+      else playDrum(ctx, mixer.input(ev.trackId)!, ev.sound, ev.velocity, at);
+    }
     else if (track.synth) playNote(ctx, mixer.input(ev.trackId)!, track.synth, ev.pitch!, ev.velocity, at, beatsToSec(ev.length, p.bpm));
   }
   const out = await ctx.startRendering();
   const channels = [out.getChannelData(0), out.getChannelData(1)];
   let peak = 0;
   for (const ch of channels) for (let i = 0; i < ch.length; i++) peak = Math.max(peak, Math.abs(ch[i]));
-  return { blob: new Blob([encodeWav(channels, SAMPLE_RATE)], { type: "audio/wav" }), peak, seconds };
+  return { blob: new Blob([encodeWav(channels, SAMPLE_RATE)], { type: "audio/wav" }), peak, seconds, channels, sampleRate: SAMPLE_RATE };
 }

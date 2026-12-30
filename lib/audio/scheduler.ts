@@ -7,6 +7,7 @@ export interface AudioEvent {
   delay: number; // segundos desde el inicio del segmento
   offset: number; // segundos dentro del archivo
   duration: number;
+  elapsed: number; // segundos dentro del clip al empezar el fragmento (para los fades)
 }
 
 /** Fragmentos de clips que suenan dentro de [fromBeat, toBeat). */
@@ -21,6 +22,7 @@ export function eventsInRange(clips: Clip[], bpm: number, fromBeat: number, toBe
       delay: beatsToSec(start - fromBeat, bpm),
       offset: clip.offset + beatsToSec(start - clip.startBeat, bpm),
       duration: beatsToSec(end - start, bpm),
+      elapsed: beatsToSec(start - clip.startBeat, bpm),
     });
   }
   return out;

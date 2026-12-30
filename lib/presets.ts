@@ -16,6 +16,7 @@ import {
   Track,
   uid,
 } from "./types";
+import { vocalPreset } from "./effects";
 
 export interface DrumPreset {
   id: string;
@@ -249,7 +250,7 @@ export function createTemplateProject(templateId: string): Project {
   melodyFx.delay = { on: true, time: 0.375, feedback: 0.3, mix: 0.22 };
   melodyFx.reverb = { on: true, decay: 2, mix: 0.18 };
   const melody = track({ name: "Melodía", color: "#A78BFA", kind: "synth", synth: synthMelody(), fx: melodyFx, volume: 0.75 });
-  const voice = track({ name: "Voz", color: "#FF7DF0", kind: "audio", volume: 0.9 });
+  const voice = track({ name: "Voz", color: "#FF7DF0", kind: "audio", volume: 0.9, fx: vocalPreset(template.bpm) });
 
   return {
     ...newProject(template.projectName),

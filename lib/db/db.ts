@@ -1,5 +1,5 @@
 import Dexie, { Table } from "dexie";
-import { Asset, Pattern, Project, uid } from "../types";
+import { Asset, Pattern, Project, projectAssetIds, uid } from "../types";
 
 class EazyDB extends Dexie {
   projects!: Table<Project, string>;
@@ -29,7 +29,7 @@ export async function duplicateProject(id: string) {
 export async function deleteProject(id: string) {
   await db.transaction("rw", db.projects, db.assets, async () => {
     await db.projects.delete(id);
-    const used = new Set((await db.projects.toArray()).flatMap((p) => p.clips.map((c) => c.assetId)));
+    const used = new Set((await db.projects.toArray()).flatMap((p) => projectAssetIds(p)));
     const orphans = (await db.assets.toCollection().primaryKeys()).filter((k) => !used.has(k));
     await db.assets.bulkDelete(orphans);
   });

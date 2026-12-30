@@ -1,6 +1,6 @@
 "use client";
-import { useEffect, useState } from "react";
-import { stop } from "@/lib/store/actions";
+import { useEffect, useRef, useState } from "react";
+import { exportBackup, importBackup, stop } from "@/lib/store/actions";
 import { db, deleteProject, duplicateProject, listProjects, saveProject } from "@/lib/db/db";
 import { useStore } from "@/lib/store/useProjectStore";
 import { createTemplateProject, PROJECT_TEMPLATES } from "@/lib/presets";
@@ -28,6 +28,7 @@ export default function ProjectManager({ onClose }: { onClose: () => void }) {
   }, []);
 
   const open = (p: Project) => useStore.getState().open(p);
+  const backupInput = useRef<HTMLInputElement>(null);
 
   return (
     <Modal title="Proyectos" onClose={onClose}>
@@ -44,6 +45,26 @@ export default function ProjectManager({ onClose }: { onClose: () => void }) {
       >
         + Nuevo proyecto
       </Button>
+      <div className="mb-3 flex flex-wrap gap-1">
+        <Button onClick={() => void exportBackup()} title="Descargar el proyecto actual con sus audios en un archivo .eazylab">
+          ⬇ Respaldo .eazylab
+        </Button>
+        <Button onClick={() => backupInput.current?.click()} title="Importar un respaldo .eazylab como proyecto nuevo">
+          ⬆ Importar respaldo
+        </Button>
+        <input
+          ref={backupInput}
+          type="file"
+          accept=".eazylab,application/json"
+          className="hidden"
+          aria-label="Archivo de respaldo .eazylab"
+          onChange={(e) => {
+            const file = e.target.files?.[0];
+            e.target.value = "";
+            if (file) void run(async () => { await importBackup(file); onClose(); });
+          }}
+        />
+      </div>
       <div className="mb-3">
         <div className="mb-1 text-xs text-mute">Plantillas trap / reguetón (batería, 808, melodía y voz, en loop)</div>
         <div className="flex flex-wrap gap-1">
@@ -87,6 +108,7 @@ export default function ProjectManager({ onClose }: { onClose: () => void }) {
                 Renombrar
               </Button>
               <Button onClick={() => run(() => duplicateProject(p.id))}>Duplicar</Button>
+              <Button onClick={() => void exportBackup(p)} title="Descargar este proyecto con sus audios">Respaldo</Button>
               <Button
                 className="text-red-400"
                 onClick={() =>

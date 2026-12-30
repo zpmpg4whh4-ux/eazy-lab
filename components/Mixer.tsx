@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { engine } from "@/lib/audio/engine";
-import { EFFECT_ORDER, EFFECT_UI } from "@/lib/effects";
+import { EFFECT_ORDER, EFFECT_UI, vocalPreset } from "@/lib/effects";
 import { patchTrack, useStore } from "@/lib/store/useProjectStore";
 import { EffectName, Effects, Track } from "@/lib/types";
 import { Button, Modal, Slider } from "./ui";
@@ -36,8 +36,17 @@ function FxEditor({ track, onClose }: { track: Track; onClose: () => void }) {
     const t = useStore.getState().project!.tracks.find((x) => x.id === track.id)!;
     return patchTrack(track.id, { fx: { ...t.fx, [name]: { ...t.fx[name], ...patch } } as Effects });
   };
+  const bpm = useStore((s) => s.project!.bpm);
+  const key = useStore((s) => s.project!.key);
   return (
     <Modal title={`Efectos · ${track.name}`} onClose={onClose}>
+      <Button
+        className="mb-3 w-full !bg-violet text-white"
+        title="Cadena vocal trap/reguetón: autotune en la tonalidad del proyecto, EQ, compresor, delay y reverb"
+        onClick={() => commit(patchTrack(track.id, { fx: vocalPreset(bpm) }))}
+      >
+        💖 Voz EAZY (autotune en {key} + EQ + compresor + delay + reverb)
+      </Button>
       {EFFECT_ORDER.map((name) => {
         const values = track.fx[name] as unknown as Record<string, number | boolean>;
         return (

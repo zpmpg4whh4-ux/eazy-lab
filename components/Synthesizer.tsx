@@ -1,6 +1,7 @@
 "use client";
 import { engine } from "@/lib/audio/engine";
 import { patchTrack, useStore } from "@/lib/store/useProjectStore";
+import { SYNTH_PRESETS, synthPresetById } from "@/lib/instruments/synthPresets";
 import { defaultSynth, SynthSettings, Track } from "@/lib/types";
 import { Button, Slider } from "./ui";
 
@@ -17,6 +18,10 @@ const PARAMS: [keyof SynthSettings, string, number, number, number][] = [
   ["cutoff", "Filtro: frecuencia (Hz)", 60, 16000, 10],
   ["resonance", "Filtro: resonancia", 0, 20, 0.1],
   ["volume", "Volumen", 0, 1, 0.01],
+  ["unison", "Unison (voces)", 1, 5, 1],
+  ["vibratoRate", "Vibrato: velocidad (Hz)", 0.5, 10, 0.1],
+  ["vibratoDepth", "Vibrato: profundidad (cents)", 0, 50, 1],
+  ["sub", "Sub-oscilador", 0, 1, 0.01],
 ];
 
 export default function Synthesizer({ track }: { track: Track }) {
@@ -29,6 +34,29 @@ export default function Synthesizer({ track }: { track: Track }) {
   return (
     <div data-testid="synth" className="min-h-0 flex-1 overflow-auto p-2">
       <div className="mb-2 flex flex-wrap items-center gap-2 text-xs">
+        <label className="flex items-center gap-1 text-mute">
+          Preset
+          <select
+            aria-label="Preset del sintetizador"
+            className="field text-white"
+            value={SYNTH_PRESETS.find((p) => p.name === s.preset)?.id ?? ""}
+            onChange={(e) => {
+              const preset = synthPresetById(e.target.value);
+              if (!preset) return;
+              commit(patchTrack(track.id, { synth: { ...preset.settings } }));
+              void engine.auditionNote(track.id, { pitch: 60 });
+            }}
+          >
+            <option value="">Banco EAZY… ({SYNTH_PRESETS.length} sonidos)</option>
+            {[...new Set(SYNTH_PRESETS.map((p) => p.category))].map((category) => (
+              <optgroup key={category} label={category}>
+                {SYNTH_PRESETS.filter((p) => p.category === category).map((p) => (
+                  <option key={p.id} value={p.id}>{p.name}</option>
+                ))}
+              </optgroup>
+            ))}
+          </select>
+        </label>
         {(["wave1", "wave2"] as const).map((k, i) => (
           <label key={k} className="flex items-center gap-1 text-mute">
             Osc {i + 1}
@@ -45,8 +73,8 @@ export default function Synthesizer({ track }: { track: Track }) {
         {PARAMS.map(([k, label, min, max, step]) => (
           <label key={k} className="grid grid-cols-[9.5rem_1fr_3rem] items-center gap-2 text-xs text-mute">
             {label}
-            <Slider aria-label={label} min={min} max={max} step={step} value={s[k] as number} onValue={(v) => update(set({ [k]: v }))} />
-            <span className="text-right tabular-nums">{s[k]}</span>
+            <Slider aria-label={label} min={min} max={max} step={step} value={(s[k] as number) ?? (defaultSynth()[k] as number)} onValue={(v) => update(set({ [k]: v, preset: undefined }))} />
+            <span className="text-right tabular-nums">{s[k] ?? defaultSynth()[k]}</span>
           </label>
         ))}
       </div>

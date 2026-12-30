@@ -2,7 +2,7 @@
 
 <img src="https://zpmpg4whh4-ux.github.io/eazy-lab/icons/icon-192.png" alt="Logo de EAZY LAB" width="160">
 
-Estación de trabajo de audio digital (PWA) de **Eazy Money Records**. Versión 0.3: fundación, DAW básico, producción y creación de beats (fases 1–4, sin sampler), con plantillas y presets de trap/reguetón.
+Estación de trabajo de audio digital (PWA) de **Eazy Money Records**. Versión 0.4: fundación, DAW básico, producción y creación de beats, plantillas y presets de trap/reguetón, autotune, sampler, respaldo de proyectos y exportación MP3.
 
 **En vivo (gratis, GitHub Pages):** https://zpmpg4whh4-ux.github.io/eazy-lab/
 
@@ -37,7 +37,7 @@ Instalar: Chrome/Edge → «Instalar app»; iPhone (Safari) → Compartir → «
 - Clips: importar (WAV, MP3, OGG, FLAC según navegador), arrastrar entre pistas, recortar, cortar, duplicar, eliminar, ganancia, deshacer/rehacer, zoom y cuadrícula.
 - Grabación con micrófono, selección de dispositivo, escuchar/repetir toma, compensación de latencia.
 - Mixer con medidores, master y efectos por pista: filtro, distorsión, EQ de 3 bandas, compresor, delay, reverb.
-- Exportación WAV (44.1 kHz, 16 bits, estéreo) con `OfflineAudioContext`; avisa si la mezcla satura.
+- Exportación WAV (44.1 kHz, 16 bits, estéreo) y MP3 (192 kbps) con `OfflineAudioContext`; avisa si la mezcla satura.
 
 ## Beats y melodías (0.2)
 
@@ -53,6 +53,15 @@ Pensado para producir trap y reguetón sin salir de EAZY LAB. Todo es sintetizad
 - **Plantillas de proyecto** (botón de proyectos → «Plantillas trap / reguetón»): `+ Reguetón` (dembow clásico, 95 BPM, F menor), `+ Trap` (half-time, 140 BPM, C# menor) y `+ Trap latino` (híbrido dembow + hats de trap, 98 BPM, D menor). Cada una crea un loop de 4 compases listo para sonar con cuatro pistas: **Batería** con el patrón en el timeline, **808 / Bajo** (senoidal grave con decay largo y filtro bajo, notas sobre la raíz siguiendo al kick), **Melodía** menor sencilla con delay y reverb, y **Voz** vacía para grabar encima. Todo editable: cambia el patrón, las notas o el BPM como en cualquier proyecto.
 - **Presets de batería** (en la drum machine, selector «Preset trap/reguetón», también visible si aún no hay patrón): *Dembow clásico* 95 BPM (kick en 1, 5, 9, 13; snare sincopado en 4, 7, 12, 15; hats en corcheas), *Dembow perreo* 92 BPM (clap en vez de snare, hats en semicorcheas, rim y open hat de adorno), *Trap* 140 BPM (snare/clap solo en el paso 9, kick en 1, 8, 11, redoble de hats al final del compás) y *Trap latino* 98 BPM. Al elegir uno se añade como patrón nuevo y el BPM del proyecto se ajusta al del preset; después puedes editarlo paso a paso o colocarlo con `+ Al timeline`.
 
+## Voz, sampler y respaldo (0.4)
+
+- **Autotune** (FX de cada pista): corrección de tono hacia la **tonalidad del proyecto** (selector de arriba), con velocidad (retune), cantidad de corrección y mezcla. Funciona en reproducción y en exportación WAV/MP3 vía AudioWorklet. Botón **«💖 Voz EAZY»** en el editor FX: cadena vocal completa de un toque (autotune + filtro paso alto + EQ + compresor + delay a corchea con puntillo según el BPM + reverb). Las plantillas ya traen la pista Voz con este preset. *Limitaciones honestas:* es un autotune casero (autocorrelación + desplazamiento granular): en voces limpias y monofónicas pega la nota a la escala con el efecto robótico del género, pero no tiene la transparencia ni la precisión de un autotune comercial; con ruido, armonías o notas muy graves puede fallar la detección, y en navegadores sin AudioWorklet la señal pasa sin corregir.
+- **Respaldo de proyectos**: en el gestor de proyectos, **«⬇ Respaldo .eazylab»** descarga el proyecto con todos sus audios en un solo archivo, y **«⬆ Importar respaldo»** lo restaura como proyecto nuevo (nunca pisa el actual), validando el archivo. Cada proyecto de la lista también tiene su botón «Respaldo». Úsalo para guardar copias fuera del navegador o pasar el proyecto a otro dispositivo.
+- **Sampler**: en la drum machine, cada pad tiene botón **«Sample»** para cargar un audio propio (kick, 808, percusión…) que sustituye al sonido sintetizado en reproducción y exportación; **↺** vuelve al sintetizado. El sample se guarda en IndexedDB y viaja en el respaldo .eazylab.
+- **Banco de presets del synth** (editor del sintetizador, selector «Preset»): 22 sonidos propios estilo rompler/wavetable por categorías — campanas (Campana Trap, Cristal, Caja Musical), pads (Oscuro, Neón, Coro de Aire, Cuerdas), plucks y keys (Pluck Neón/Madera, Keys Suave, Piano Eléctrico, Arpa), leads (Sierra, Cuadrado, Flauta, Brass, Órgano), bajos (808, Reese, Pluck) y ambiente (Drone, Guitarra Nylon). El synth suma **unison** (hasta 5 voces), **vibrato** y **sub-oscilador**. Son sonidos sintetizados en casa: los plugins comerciales tipo rompler/wavetable no pueden correr en una PWA del navegador ni sus sonidos se pueden copiar, así que este banco es la alternativa propia.
+- **Fades y estirado**: al seleccionar un clip de audio aparecen **Fade in / Fade out** (segundos) y **«Estirar a 1/2/4 compases»**, que ajusta el clip a esa duración al BPM actual sin cambiar el tono (WSOLA) como asset nuevo. Estirar más de ×2.5 se rechaza para no destrozar el audio; el resultado es de calidad práctica, no de estudio.
+- **Exportación MP3** (botón MP3, 192 kbps) además de WAV, con el encoder lamejs local (LGPL-3.0): funciona sin conexión una vez cargada la app y no depende de ningún CDN.
+
 ## Atajos
 
 `Espacio` play/pausa · `Enter` detener · `R` grabar · `S` cortar · `L` loop · `M` metrónomo · `Supr` eliminar clip · `Ctrl/⌘+D` duplicar · `Ctrl/⌘+Z` / `+Shift` deshacer/rehacer
@@ -63,10 +72,10 @@ En pantallas táctiles: un toque selecciona el clip; con él seleccionado se arr
 
 Ninguno de estos puntos tiene botones en la interfaz:
 
-- Sampler, controladores externos (Web MIDI), importar/exportar archivos `.mid`, swing, compases distintos de 4/4, patrones de más de 16 pasos, velocity por paso de batería.
+- Controladores externos (Web MIDI), importar/exportar archivos `.mid`, swing, compases distintos de 4/4, patrones de más de 16 pasos, velocity por paso de batería.
 - Automatizaciones, biblioteca de samples, favoritos y loops de audio (fase 5). Los presets de batería trap/reguetón ya están en la 0.3.
-- Exportación MP3, cuentas, nube, colaboración, plugins VST/AU.
-- Fades, time-stretch (cambiar BPM mueve el inicio de los clips pero no estira el audio), reordenar pistas, respaldo/traslado de proyectos entre dispositivos.
+- Cuentas, nube, colaboración, plugins VST/AU (no pueden correr en el navegador).
+- Reordenar pistas. Cambiar el BPM mueve el inicio de los clips pero no estira el audio solo: usa «Estirar a… compases» en el clip.
 
 ## Limitaciones técnicas
 

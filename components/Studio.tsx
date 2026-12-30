@@ -9,7 +9,7 @@ import Settings from "./Settings";
 import Timeline from "./Timeline";
 import TopBar from "./TopBar";
 import Transport from "./Transport";
-import { Slider } from "./ui";
+import { Button, Slider } from "./ui";
 
 function onKey(e: KeyboardEvent) {
   const t = e.target as HTMLElement;
@@ -46,12 +46,35 @@ function onKey(e: KeyboardEvent) {
 function ClipGain() {
   const clip = useStore((s) => s.project!.clips.find((c) => c.id === s.selectedClip));
   if (!clip) return null;
+  const patch = (p: Parameters<typeof patchClip>[1]) => useStore.getState().update(patchClip(clip.id, p));
+  const maxFade = Math.min(4, clip.duration / 2);
   return (
-    <label className="flex items-center gap-2 border-t border-line bg-panel px-3 py-1 text-xs text-mute">
-      <span className="max-w-40 truncate">Ganancia · {clip.name}</span>
-      <Slider aria-label="Ganancia del clip" className="max-w-64 flex-1" min={0} max={2} step={0.01} value={clip.gain} onValue={(v) => useStore.getState().update(patchClip(clip.id, { gain: v }))} />
-      <span className="tabular-nums">{Math.round(clip.gain * 100)}%</span>
-    </label>
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-line bg-panel px-3 py-1 text-xs text-mute">
+      <span className="max-w-40 truncate font-medium text-white">{clip.name}</span>
+      <label className="flex items-center gap-2">
+        Ganancia
+        <Slider aria-label="Ganancia del clip" className="w-28" min={0} max={2} step={0.01} value={clip.gain} onValue={(v) => patch({ gain: v })} />
+        <span className="tabular-nums">{Math.round(clip.gain * 100)}%</span>
+      </label>
+      <label className="flex items-center gap-2">
+        Fade in
+        <Slider aria-label="Fundido de entrada del clip" className="w-20" min={0} max={maxFade} step={0.01} value={clip.fadeIn ?? 0} onValue={(v) => patch({ fadeIn: v })} />
+        <span className="tabular-nums">{(clip.fadeIn ?? 0).toFixed(2)}s</span>
+      </label>
+      <label className="flex items-center gap-2">
+        Fade out
+        <Slider aria-label="Fundido de salida del clip" className="w-20" min={0} max={maxFade} step={0.01} value={clip.fadeOut ?? 0} onValue={(v) => patch({ fadeOut: v })} />
+        <span className="tabular-nums">{(clip.fadeOut ?? 0).toFixed(2)}s</span>
+      </label>
+      <span className="flex items-center gap-1">
+        Estirar a
+        {[1, 2, 4].map((bars) => (
+          <Button key={bars} className="mini" title={`Estirar sin cambiar el tono para ocupar ${bars} compás${bars > 1 ? "es" : ""} al BPM actual`} onClick={() => void a.stretchSelectedToBars(bars)}>
+            {bars} compás{bars > 1 ? "es" : ""}
+          </Button>
+        ))}
+      </span>
+    </div>
   );
 }
 

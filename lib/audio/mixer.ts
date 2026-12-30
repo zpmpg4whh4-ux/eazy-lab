@@ -76,7 +76,7 @@ export class Mixer {
       s.fx = {};
       let last: AudioNode = s.input;
       for (const name of active) {
-        const fx = createEffect(this.ctx, name, track.fx[name]);
+        const fx = createEffect(this.ctx, name, track.fx[name], p.key);
         last.connect(fx.input);
         last = fx.output;
         s.fx[name] = fx;
@@ -84,7 +84,7 @@ export class Mixer {
       last.connect(s.fader);
       s.signature = signature;
     } else {
-      for (const name of active) s.fx[name]!.update(track.fx[name]);
+      for (const name of active) s.fx[name]!.update({ ...track.fx[name], __key: p.key } as Record<string, unknown>);
     }
     this.apply(s.fader.gain, isAudible(p, track.id) ? track.volume : 0);
     this.apply(s.panner.pan, track.pan);
