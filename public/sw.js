@@ -1,5 +1,5 @@
 // Caché mínima para abrir EAZY LAB sin conexión. Los proyectos viven en IndexedDB, no aquí.
-const CACHE = "eazy-lab-v2";
+const CACHE = "eazy-lab-v3";
 // La app puede vivir en la raíz o en una subcarpeta (GitHub Pages: /eazy-lab/).
 const BASE = new URL(self.registration.scope).pathname.replace(/\/$/, "");
 

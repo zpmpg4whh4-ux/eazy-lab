@@ -5,7 +5,7 @@ export const metadata: Metadata = {
   title: "EAZY LAB · Eazy Money Records",
   description: "Estación de trabajo de audio digital de Eazy Money Records",
   icons: {
-    icon: `${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/icons/icon.svg`,
+    icon: `${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/icons/icon-192.png`,
     apple: `${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/icons/icon-192.png`,
   },
   appleWebApp: { capable: true, title: "EAZY LAB", statusBarStyle: "black" },

@@ -98,7 +98,15 @@ export default function Studio() {
           {panel === "settings" && <Settings onClose={() => setPanel(null)} />}
         </>
       ) : (
-        <div className="m-auto text-mute">Cargando EAZY LAB…</div>
+        <div className="m-auto flex flex-col items-center gap-3 text-mute">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={`${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/icons/icon-512.png`}
+            alt="Logo de EAZY LAB"
+            className="h-44 w-44 rounded-3xl"
+          />
+          Cargando EAZY LAB…
+        </div>
       )}
       {(notice || busy) && (
         <div role="status" className={`fixed bottom-4 left-1/2 z-[60] w-max max-w-[92vw] -translate-x-1/2 rounded-lg border px-4 py-2 text-sm shadow-xl ${notice?.error ? "border-red-500 bg-red-950" : "border-violet bg-panel"}`}>

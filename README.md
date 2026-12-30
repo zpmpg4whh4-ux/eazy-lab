@@ -1,5 +1,7 @@
 # EAZY LAB
 
+<img src="https://zpmpg4whh4-ux.github.io/eazy-lab/icons/icon-192.png" alt="Logo de EAZY LAB" width="160">
+
 Estación de trabajo de audio digital (PWA) de **Eazy Money Records**. Versión 0.3: fundación, DAW básico, producción y creación de beats (fases 1–4, sin sampler), con plantillas y presets de trap/reguetón.
 
 **En vivo (gratis, GitHub Pages):** https://zpmpg4whh4-ux.github.io/eazy-lab/

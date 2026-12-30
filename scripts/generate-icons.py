@@ -1,9 +1,12 @@
 #!/usr/bin/env python3
-"""Genera los iconos PNG de la PWA (mismo diseño que public/icons/icon.svg).
+"""Genera los iconos PNG de la PWA desde el logo oficial.
 
-Sin dependencias: escribe el PNG a mano. El workflow de GitHub Pages lo
-ejecuta antes de compilar, así los PNG no necesitan vivir en el repo.
+Los PNG viven en el repo como texto base64 (`*.png.b64`) porque la vía de
+subida solo acepta archivos de texto; este script los decodifica. Si no
+están, dibuja el diseño anterior de barras. El workflow de GitHub Pages lo
+ejecuta antes de compilar.
 """
+import base64
 import struct
 import zlib
 from pathlib import Path
@@ -62,5 +65,10 @@ def write_png(path, size):
 if __name__ == "__main__":
     icons = Path(__file__).resolve().parent.parent / "public" / "icons"
     icons.mkdir(parents=True, exist_ok=True)
-    write_png(icons / "icon-192.png", 192)
-    write_png(icons / "icon-512.png", 512)
+    for name, size in [("icon-192.png", 192), ("icon-512.png", 512), ("icon-maskable-512.png", 512)]:
+        encoded = icons.parent.parent / "assets" / "icons" / f"{name}.b64"
+        if encoded.exists():
+            (icons / name).write_bytes(base64.b64decode(encoded.read_text()))
+            print(f"{icons / name} (logo, desde {encoded.name})")
+        else:
+            write_png(icons / name, size)

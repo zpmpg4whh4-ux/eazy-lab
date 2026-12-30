@@ -30,8 +30,17 @@ export default function TopBar({ onProjects, onSettings }: { onProjects: () => v
   const busy = useUi((s) => s.busy);
   return (
     <header className="flex flex-wrap items-center gap-2 border-b border-line bg-panel px-3 py-2">
-      <div className="font-black tracking-widest">
-        EAZY<span className="text-violet-soft"> LAB</span>
+      <div className="flex items-center gap-2 font-black tracking-widest">
+        {/* Logo oficial de EAZY LAB */}
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src={`${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/icons/icon-192.png`}
+          alt="Logo de EAZY LAB"
+          className="h-9 w-9 rounded-lg"
+        />
+        <span>
+          EAZY<span className="text-neon"> LAB</span>
+        </span>
       </div>
       <Field
         aria-label="Nombre del proyecto"
