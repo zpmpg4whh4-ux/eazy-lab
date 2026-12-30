@@ -63,7 +63,7 @@ describe("plantillas de proyecto", () => {
 
   it.each(PROJECT_TEMPLATES.map((t) => t.id))("%s: pistas batería/808/melodía/voz y referencias válidas", (id) => {
     const p = createTemplateProject(id);
-    expect(p.tracks.map((t) => t.name)).toEqual(["Batería", "808 / Bajo", "Melodía", "Voz"]);
+    expect(p.tracks.map((t) => t.name)).toEqual(["Batería", "808 / Bajo", id === "regueton" ? "Piano" : "Melodía", "Voz"]);
     expect(p.tracks.map((t) => t.kind)).toEqual(["drum", "synth", "synth", "audio"]);
     // 808 grave tipo sub: senoidal, filtro bajo y decay largo.
     const bass = p.tracks[1];

@@ -158,6 +158,22 @@ const synth808 = (): SynthSettings => ({
   volume: 0.9,
 });
 
+/** Piano eléctrico romántico: ataque rápido y cola larga, como keys de reguetón. */
+const synthPiano = (): SynthSettings => ({
+  ...defaultSynth(),
+  wave1: "sine",
+  wave2: "triangle",
+  mix: 0.65,
+  octave2: 1,
+  detune: 3,
+  attack: 0.004,
+  decay: 1.6,
+  sustain: 0.18,
+  release: 1.1,
+  cutoff: 5200,
+  volume: 0.55,
+});
+
 /** Melodía suave con un poco de delay y reverb de la pista. */
 const synthMelody = (): SynthSettings => ({
   ...defaultSynth(),
@@ -201,12 +217,17 @@ function bassNotes(preset: DrumPreset, root: number): Note[] {
 
 /** Melodías menores sencillas y originales, una frase por plantilla (4 compases). */
 const MELODIES: Record<string, [pitch: number, start: number, length: number][]> = {
-  // F menor: F4 Ab4 C5 Eb5
+  // Piano romántico de reguetón (original): arpegios Fm - Db - Ab - Eb
+  // con línea cantable encima, síncopa típica del género. F menor.
   regueton: [
-    [65, 0, 0.75], [68, 1, 0.5], [72, 1.5, 0.5], [68, 2.5, 0.5], [65, 3, 0.75],
-    [65, 4, 0.75], [68, 5, 0.5], [75, 5.5, 0.5], [72, 6.5, 0.5], [68, 7, 0.75],
-    [65, 8, 0.75], [68, 9, 0.5], [72, 9.5, 0.5], [68, 10.5, 0.5], [63, 11, 0.75],
-    [61, 12, 0.75], [63, 13, 0.5], [65, 13.5, 1.5], [68, 15, 0.75],
+    // Compás 1 · Fm (F Ab C)
+    [53, 0, 1.5], [56, 0.5, 1], [60, 1, 1], [65, 1.5, 0.75], [68, 2.5, 0.5], [65, 3, 0.75], [60, 3.5, 0.5],
+    // Compás 2 · Db (Db F Ab)
+    [49, 4, 1.5], [53, 4.5, 1], [56, 5, 1], [61, 5.5, 0.75], [65, 6.5, 0.5], [61, 7, 0.75], [56, 7.5, 0.5],
+    // Compás 3 · Ab (Ab C Eb)
+    [56, 8, 1.5], [60, 8.5, 1], [63, 9, 1], [68, 9.5, 0.75], [72, 10.5, 0.5], [68, 11, 0.75], [63, 11.5, 0.5],
+    // Compás 4 · Eb (Eb G Bb) y regreso a Fm
+    [51, 12, 1.5], [55, 12.5, 1], [58, 13, 1], [63, 13.5, 0.75], [65, 14.5, 0.5], [68, 15, 0.75],
   ],
   // C# menor, oscura y espaciada: C#5 E5 G#4 B4
   trap: [
@@ -249,7 +270,8 @@ export function createTemplateProject(templateId: string): Project {
   const melodyFx = defaultEffects();
   melodyFx.delay = { on: true, time: 0.375, feedback: 0.3, mix: 0.22 };
   melodyFx.reverb = { on: true, decay: 2, mix: 0.18 };
-  const melody = track({ name: "Melodía", color: "#A78BFA", kind: "synth", synth: synthMelody(), fx: melodyFx, volume: 0.75 });
+  const isPiano = template.id === "regueton";
+  const melody = track({ name: isPiano ? "Piano" : "Melodía", color: "#A78BFA", kind: "synth", synth: isPiano ? synthPiano() : synthMelody(), fx: melodyFx, volume: 0.75 });
   const voice = track({ name: "Voz", color: "#FF7DF0", kind: "audio", volume: 0.9, fx: vocalPreset(template.bpm) });
 
   return {
@@ -273,7 +295,7 @@ export function createTemplateProject(templateId: string): Project {
       {
         id: uid(),
         trackId: melody.id,
-        name: "Melodía",
+        name: isPiano ? "Piano" : "Melodía",
         startBeat: 0,
         length: BEATS,
         offset: 0,
