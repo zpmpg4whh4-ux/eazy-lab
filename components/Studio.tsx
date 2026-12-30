@@ -1,0 +1,110 @@
+"use client";
+import { useEffect, useState } from "react";
+import * as a from "@/lib/store/actions";
+import { patchClip, patchNoteClip, useStore } from "@/lib/store/useProjectStore";
+import InstrumentEditor from "./InstrumentEditor";
+import Mixer from "./Mixer";
+import ProjectManager from "./ProjectManager";
+import Settings from "./Settings";
+import Timeline from "./Timeline";
+import TopBar from "./TopBar";
+import Transport from "./Transport";
+import { Slider } from "./ui";
+
+function onKey(e: KeyboardEvent) {
+  const t = e.target as HTMLElement;
+  if (t.closest("input:not([type=range]), select, textarea, [role=dialog]")) return;
+  const mod = e.ctrlKey || e.metaKey;
+  const key = e.key.toLowerCase();
+  const recording = !!a.useUi.getState().recording;
+  let action: (() => unknown) | undefined;
+  if (key === " ") action = a.togglePlay;
+  else if (key === "enter" && !t.closest("button, summary")) action = a.stop;
+  else if (mod && key === "z" && !recording) action = () => (e.shiftKey ? useStore.getState().redo() : useStore.getState().undo());
+  else if (mod && key === "d") action = a.duplicateSelected;
+  else if (mod) return;
+  else if (key === "r") action = a.toggleRecord;
+  else if (key === "s") action = a.splitSelected;
+  else if (key === "l") action = a.toggleLoop;
+  else if (key === "m") action = a.toggleMetronome;
+  else if (key === "delete" || key === "backspace") {
+    // Con una nota seleccionada en el Piano Roll, Supr borra la nota y no el clip.
+    const { selectedNote, editorClip, editor } = a.useUi.getState();
+    const clip = useStore.getState().project?.noteClips.find((c) => c.id === editorClip);
+    if (editor && selectedNote && clip?.notes?.some((n) => n.id === selectedNote)) {
+      action = () => {
+        useStore.getState().commit(patchNoteClip(clip.id, { notes: clip.notes!.filter((n) => n.id !== selectedNote) }));
+        a.useUi.setState({ selectedNote: null });
+      };
+    } else action = a.deleteSelected;
+  }
+  if (!action) return;
+  e.preventDefault();
+  action();
+}
+
+function ClipGain() {
+  const clip = useStore((s) => s.project!.clips.find((c) => c.id === s.selectedClip));
+  if (!clip) return null;
+  return (
+    <label className="flex items-center gap-2 border-t border-line bg-panel px-3 py-1 text-xs text-mute">
+      <span className="max-w-40 truncate">Ganancia · {clip.name}</span>
+      <Slider aria-label="Ganancia del clip" className="max-w-64 flex-1" min={0} max={2} step={0.01} value={clip.gain} onValue={(v) => useStore.getState().update(patchClip(clip.id, { gain: v }))} />
+      <span className="tabular-nums">{Math.round(clip.gain * 100)}%</span>
+    </label>
+  );
+}
+
+export default function Studio() {
+  const ready = useStore((s) => !!s.project);
+  const notice = useStore((s) => s.notice);
+  const { busy, mixerOpen } = a.useUi();
+  const [panel, setPanel] = useState<"projects" | "settings" | null>(null);
+
+  useEffect(() => {
+    void useStore.getState().boot();
+    const flush = () => void useStore.getState().flush();
+    const guard = (e: BeforeUnloadEvent) => {
+      // Una grabación en curso o un guardado pendiente se perderían al cerrar.
+      if (a.useUi.getState().recording || useStore.getState().saveStatus !== "saved") {
+        flush();
+        e.preventDefault();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    window.addEventListener("pagehide", flush);
+    window.addEventListener("beforeunload", guard);
+    document.addEventListener("visibilitychange", flush);
+    if ("serviceWorker" in navigator && process.env.NODE_ENV === "production") void navigator.serviceWorker.register("/sw.js");
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("pagehide", flush);
+      window.removeEventListener("beforeunload", guard);
+      document.removeEventListener("visibilitychange", flush);
+    };
+  }, []);
+
+  return (
+    <main className="flex h-dvh flex-col overflow-hidden">
+      {ready ? (
+        <>
+          <TopBar onProjects={() => setPanel("projects")} onSettings={() => setPanel("settings")} />
+          <Transport />
+          <Timeline />
+          <ClipGain />
+          <InstrumentEditor />
+          {mixerOpen && <Mixer />}
+          {panel === "projects" && <ProjectManager onClose={() => setPanel(null)} />}
+          {panel === "settings" && <Settings onClose={() => setPanel(null)} />}
+        </>
+      ) : (
+        <div className="m-auto text-mute">Cargando EAZY LAB…</div>
+      )}
+      {(notice || busy) && (
+        <div role="status" className={`fixed bottom-4 left-1/2 z-[60] w-max max-w-[92vw] -translate-x-1/2 rounded-lg border px-4 py-2 text-sm shadow-xl ${notice?.error ? "border-red-500 bg-red-950" : "border-violet bg-panel"}`}>
+          {notice?.text ?? busy}
+        </div>
+      )}
+    </main>
+  );
+}

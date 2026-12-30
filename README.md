@@ -1,0 +1,114 @@
+# EAZY LAB
+
+Estación de trabajo de audio digital (PWA) de **Eazy Money Records**. Versión 0.3: fundación, DAW básico, producción y creación de beats (fases 1–4, sin sampler), con plantillas y presets de trap/reguetón.
+
+## Instalación y ejecución
+
+Requiere Node.js 20 o superior y pnpm.
+
+```bash
+pnpm install
+pnpm dev            # http://localhost:3000
+```
+
+Producción (necesaria para el modo sin conexión):
+
+```bash
+pnpm build && pnpm start
+```
+
+### Usarlo en el celular
+
+El micrófono y la instalación como app **exigen HTTPS** (o `localhost`). Abrir `http://IP-de-tu-compu:3000` desde el teléfono no permitirá grabar. Opciones: publicar en un hosting con HTTPS (por ejemplo, el plan gratuito de Vercel; revisa sus condiciones si el uso es comercial) o `pnpm dev --experimental-https` en tu red local.
+
+Instalar: Chrome/Edge → «Instalar app»; iPhone (Safari) → Compartir → «Añadir a pantalla de inicio».
+
+## Qué hace
+
+- Proyectos: crear, abrir, renombrar, duplicar, eliminar; guardado automático en IndexedDB.
+- BPM, tonalidad (dato informativo), metrónomo, loop por compases.
+- Pistas: crear, renombrar, duplicar, eliminar, color, mute, solo, bloqueo, volumen, paneo.
+- Clips: importar (WAV, MP3, OGG, FLAC según navegador), arrastrar entre pistas, recortar, cortar, duplicar, eliminar, ganancia, deshacer/rehacer, zoom y cuadrícula.
+- Grabación con micrófono, selección de dispositivo, escuchar/repetir toma, compensación de latencia.
+- Mixer con medidores, master y efectos por pista: filtro, distorsión, EQ de 3 bandas, compresor, delay, reverb.
+- Exportación WAV (44.1 kHz, 16 bits, estéreo) con `OfflineAudioContext`; avisa si la mezcla satura.
+
+## Beats y melodías (0.2)
+
+- **Drum machine** (`+ Batería`): 16 pasos, 7 sonidos sintetizados (kick, snare, clap, hi-hat, open hat, tom, rim), volumen y mute por sonido, varios patrones y biblioteca compartida entre proyectos. `+ Al timeline` coloca el patrón; estirar el clip lo repite. Editar un patrón cambia todos sus clips.
+- **Piano Roll** (`+ Synth`, o `Keys` en la pista): tocar para crear, arrastrar para mover, borde derecho para alargar, velocity, semitonos, cuantización, resaltado de la tonalidad del proyecto. Doble clic en el carril de un instrumento crea un clip.
+- **Sintetizador** (pestaña `Sonido`): 2 osciladores, 4 formas de onda, desafinación, octava, ADSR, filtro paso bajo y volumen.
+- Batería y synth pasan por el mixer, los efectos y la exportación WAV. Los proyectos de la 0.1 se actualizan solos al abrirlos; una vez actualizados no conviene volver a la 0.1.
+
+## Trap y reguetón (0.3)
+
+Pensado para producir trap y reguetón sin salir de EAZY LAB. Todo es sintetizado: sin samples ni melodías de terceros; los patrones son los genéricos del género con arreglos originales.
+
+- **Plantillas de proyecto** (botón de proyectos → «Plantillas trap / reguetón»): `+ Reguetón` (dembow clásico, 95 BPM, F menor), `+ Trap` (half-time, 140 BPM, C# menor) y `+ Trap latino` (híbrido dembow + hats de trap, 98 BPM, D menor). Cada una crea un loop de 4 compases listo para sonar con cuatro pistas: **Batería** con el patrón en el timeline, **808 / Bajo** (senoidal grave con decay largo y filtro bajo, notas sobre la raíz siguiendo al kick), **Melodía** menor sencilla con delay y reverb, y **Voz** vacía para grabar encima. Todo editable: cambia el patrón, las notas o el BPM como en cualquier proyecto.
+- **Presets de batería** (en la drum machine, selector «Preset trap/reguetón», también visible si aún no hay patrón): *Dembow clásico* 95 BPM (kick en 1, 5, 9, 13; snare sincopado en 4, 7, 12, 15; hats en corcheas), *Dembow perreo* 92 BPM (clap en vez de snare, hats en semicorcheas, rim y open hat de adorno), *Trap* 140 BPM (snare/clap solo en el paso 9, kick en 1, 8, 11, redoble de hats al final del compás) y *Trap latino* 98 BPM. Al elegir uno se añade como patrón nuevo y el BPM del proyecto se ajusta al del preset; después puedes editarlo paso a paso o colocarlo con `+ Al timeline`.
+
+## Atajos
+
+`Espacio` play/pausa · `Enter` detener · `R` grabar · `S` cortar · `L` loop · `M` metrónomo · `Supr` eliminar clip · `Ctrl/⌘+D` duplicar · `Ctrl/⌘+Z` / `+Shift` deshacer/rehacer
+
+En pantallas táctiles: un toque selecciona el clip; con él seleccionado se arrastra o se recorta.
+
+## No implementado todavía
+
+Ninguno de estos puntos tiene botones en la interfaz:
+
+- Sampler, controladores externos (Web MIDI), importar/exportar archivos `.mid`, swing, compases distintos de 4/4, patrones de más de 16 pasos, velocity por paso de batería.
+- Automatizaciones, biblioteca de samples, favoritos y loops de audio (fase 5). Los presets de batería trap/reguetón ya están en la 0.3.
+- Exportación MP3, cuentas, nube, colaboración, plugins VST/AU.
+- Fades, time-stretch (cambiar BPM mueve el inicio de los clips pero no estira el audio), reordenar pistas, respaldo/traslado de proyectos entre dispositivos.
+
+## Limitaciones técnicas
+
+- **Los proyectos viven solo en ese navegador y dispositivo.** Borrar los datos del sitio los elimina. Se pide almacenamiento persistente, pero el navegador puede negarlo (iOS puede borrar datos de sitios no instalados tras un periodo sin uso).
+- Una toma se guarda al detener: si el navegador se cierra o el sistema mata la pestaña mientras grabas, se pierde.
+- La latencia de grabación varía según el equipo y es mayor con Bluetooth; ajústala en Configuración. Usa audífonos por cable.
+- Los audios se decodifican completos en memoria (~21 MB por minuto estéreo a 44.1 kHz; más a 48 kHz). En móviles, proyectos con muchos audios largos pueden cerrarse.
+- En iPhone, el modo silencio puede silenciar el audio web.
+- Editar clips durante la reproducción reprograma el audio y puede oírse un salto breve; las colas de delay/reverb no se reinician.
+- El compresor del navegador añade unos milisegundos de retardo en su pista y aplica ganancia de compensación automática.
+- No abras el mismo proyecto en dos pestañas: la última escritura gana.
+
+- Los cambios en un patrón o en notas se oyen con hasta un cuarto de segundo de margen. Con la pestaña en segundo plano puede haber cortes en los instrumentos.
+- El synth no tiene límite de voces: muchos acordes largos pueden saturar un móvil.
+- La biblioteca de patrones vive en el navegador, como los proyectos, y todavía no permite borrar entradas (guardar de nuevo el mismo patrón la actualiza).
+
+## Arquitectura
+
+```
+lib/audio/    engine (transporte), mixer (grafo compartido), scheduler y edit (lógica pura),
+              recorder, exporter, wav, assets
+lib/effects/  cadena de efectos
+lib/instruments/ batería sintetizada y sintetizador
+lib/presets.ts   presets y plantillas de trap/reguetón
+lib/midi/     teoría para el Piano Roll
+lib/db/       Dexie (projects, assets)
+lib/store/    Zustand: proyecto/historial y acciones
+components/   interfaz
+```
+
+Decisiones que se apartan de la especificación:
+
+- **Tone.js no se usa.** El transporte y los efectos usan Web Audio directamente, así reproducción y exportación comparten exactamente el mismo grafo. Se puede evaluar en la fase 4 para instrumentos.
+- **WaveSurfer.js no se usa.** Cada clip se dibuja en canvas con picos precalculados, más ligero que una instancia por clip.
+- **AudioWorklet no hizo falta**: todo el procesado actual usa nodos nativos.
+- No hay código de Supabase. Los proyectos son JSON serializable con `id`, `schema` y `updatedAt`, y el audio son archivos inmutables con ID, base para sincronizar más adelante.
+
+## Pruebas
+
+```bash
+pnpm typecheck
+pnpm test                 # lógica de edición, planificador y WAV
+# Extremo a extremo (Python + Playwright + ffmpeg), con `pnpm start` activo:
+python3 e2e/smoke.py
+python3 e2e/extra.py
+python3 e2e/instruments.py
+python3 e2e/genres.py     # plantillas y presets trap/reguetón
+# e2e/upgrade.py: compatibilidad con proyectos 0.1 (ver instrucciones en el archivo)
+```
+
+Probado solo en Chromium (Linux) con micrófono simulado. Falta probar en Safari/iPhone, Android, Firefox, Windows y macOS reales, y medir a oído la sincronía de grabación.

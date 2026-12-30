@@ -1,0 +1,382 @@
+// Acciones compartidas entre botones y atajos de teclado.
+import { create } from "zustand";
+import { createAsset, peaksCache } from "../audio/assets";
+import { clipEndBeat, secToBeats, snapBeat, splitClip, splitNoteClip } from "../audio/edit";
+import { engine } from "../audio/engine";
+import { renderMix } from "../audio/exporter";
+import { Recording } from "../audio/recorder";
+import { Clip, defaultKit, defaultSynth, newPattern, NoteClip, newTrack, PATTERN_BEATS, Project, TrackKind, uid } from "../types";
+import { useStore } from "./useProjectStore";
+
+interface Ui {
+  playing: boolean;
+  recording: { trackId: string; startBeat: number; peaks: number[] } | null;
+  busy: string | null;
+  metronome: boolean;
+  snap: number; // en beats; 0 = libre
+  pxPerBeat: number;
+  mixerOpen: boolean;
+  editor: string | null; // pista de instrumento abierta en el panel inferior
+  editorClip: string | null; // clip de notas abierto en el Piano Roll
+  patternId: string | null; // patrón abierto en la drum machine
+  selectedNote: string | null;
+  lastTake: string | null; // id del clip
+  deviceId: string;
+  processing: boolean;
+  latencyMs: number;
+}
+
+export const useUi = create<Ui>(() => ({
+  playing: false,
+  recording: null,
+  busy: null,
+  metronome: false,
+  snap: 0.25,
+  pxPerBeat: 32,
+  mixerOpen: false,
+  editor: null,
+  editorClip: null,
+  patternId: null,
+  selectedNote: null,
+  lastTake: null,
+  deviceId: "",
+  processing: false,
+  latencyMs: 0,
+}));
+
+useStore.subscribe((s, prev) => {
+  if (s.project?.id !== prev.project?.id) useUi.setState({ editor: null, editorClip: null, patternId: null, selectedNote: null, playing: false });
+});
+
+const store = () => useStore.getState();
+const fail = (e: unknown) => store().notify((e as Error).message, true);
+
+let active: { rec: Recording; playAt: number; projectId: string; timer: ReturnType<typeof setInterval> } | null = null;
+let starting = false;
+
+export async function togglePlay() {
+  if (useUi.getState().recording) return stop();
+  try {
+    if (engine.playing) engine.pause();
+    else await engine.play();
+    useUi.setState({ playing: engine.playing });
+  } catch (e) {
+    fail(e);
+  }
+}
+
+export async function stop() {
+  if (active) await finishRecording();
+  engine.stop();
+  useUi.setState({ playing: false });
+}
+
+export async function toggleRecord() {
+  if (active) return stop();
+  if (starting) return;
+  const s = store();
+  const project = s.project;
+  if (!project) return;
+  starting = true;
+  let rec: Recording | null = null;
+  try {
+    const chosen = project.tracks.find((t) => t.id === s.selectedTrack);
+    let track = chosen && isAudioTrack(chosen) ? chosen : chosen ? undefined : project.tracks.find(isAudioTrack);
+    if (!track) {
+      track = newTrack(project.tracks.length);
+      const t = track;
+      s.commit((p) => ({ ...p, tracks: [...p.tracks, t] }));
+      s.select(null, t.id);
+    }
+    if (track.locked) throw new Error("La pista seleccionada está bloqueada.");
+    engine.pause();
+    const { deviceId, processing } = useUi.getState();
+    rec = await Recording.start(deviceId, processing);
+    const startBeat = engine.getPositionBeats();
+    const playAt = await engine.play({ loop: false });
+    const peaks: number[] = [];
+    const recording = rec;
+    const timer = setInterval(() => {
+      peaks.push(recording.level());
+      const r = useUi.getState().recording;
+      if (r) useUi.setState({ recording: { ...r, peaks } });
+    }, 50);
+    active = { rec: recording, playAt, projectId: project.id, timer };
+    useUi.setState({ playing: true, recording: { trackId: track.id, startBeat, peaks } });
+  } catch (e) {
+    // Si algo falló tras abrir el micrófono (p. ej. engine.play), ciérralo:
+    // la grabación nunca llegó a quedar activa y nadie más lo detendría.
+    if (rec && !active) await rec.stop(engine.context?.currentTime ?? 0).catch(() => {});
+    fail(e);
+  } finally {
+    starting = false;
+  }
+}
+
+async function finishRecording() {
+  const current = active;
+  const info = useUi.getState().recording;
+  if (!current || !info) return;
+  active = null;
+  clearInterval(current.timer);
+  useUi.setState({ busy: "Guardando toma…" });
+  try {
+    const take = await current.rec.stop(current.playAt);
+    // Comprobar el proyecto antes de crear el asset: si el usuario cambió de
+    // proyecto mientras grababa, no dejar un archivo huérfano en la base.
+    if (store().project?.id !== current.projectId) return;
+    const n = store().project!.clips.filter((c) => c.name.startsWith("Toma ")).length + 1;
+    const asset = await createAsset(take.blob, `Toma ${n}`);
+    const ctx = engine.context!;
+    const latency = (ctx.outputLatency || ctx.baseLatency || 0) + useUi.getState().latencyMs / 1000;
+    const offset = Math.min(take.preRoll + latency, Math.max(0, asset.duration - 0.05));
+    const clip: Clip = { id: uid(), trackId: info.trackId, assetId: asset.id, name: asset.name, startBeat: info.startBeat, offset, duration: asset.duration - offset, gain: 1 };
+    store().commit((p) => ({ ...p, clips: [...p.clips, clip] }));
+    store().select(clip.id, info.trackId);
+    useUi.setState({ lastTake: clip.id });
+    await store().flush();
+    store().notify(`${asset.name} guardada.`);
+  } catch (e) {
+    fail(e);
+  } finally {
+    useUi.setState({ recording: null, busy: null });
+  }
+}
+
+/** Escuchar o repetir la última toma. */
+export function playTake() {
+  const c = store().project?.clips.find((x) => x.id === useUi.getState().lastTake);
+  if (c) void engine.preview(c.assetId, c.offset, c.duration);
+}
+
+export async function retake() {
+  const c = store().project?.clips.find((x) => x.id === useUi.getState().lastTake);
+  if (!c) return;
+  await stop();
+  store().commit((p) => ({ ...p, clips: p.clips.filter((x) => x.id !== c.id) }));
+  store().select(null, c.trackId);
+  engine.seek(c.startBeat);
+  await toggleRecord();
+}
+
+export async function importFiles(files: Iterable<File>, trackId?: string, atBeat?: number) {
+  const list = [...files];
+  const s = store();
+  const projectId = s.project?.id;
+  if (!projectId || !list.length) return;
+  let target = trackId ?? s.selectedTrack;
+  let beat = atBeat ?? engine.getPositionBeats();
+  useUi.setState({ busy: "Importando audio…" });
+  for (const file of list) {
+    try {
+      const asset = await createAsset(file, file.name.replace(/\.[^.]+$/, ""));
+      const p = store().project;
+      if (p?.id !== projectId) break;
+      let track = p.tracks.find((t) => t.id === target && !t.locked && isAudioTrack(t));
+      // Cada archivo adicional va a su propia pista si no se indicó destino.
+      const needsTrack = !track || p.clips.some((c) => c.trackId === track!.id && c.startBeat < beat + secToBeats(asset.duration, p.bpm) && clipEndBeat(c, p.bpm) > beat);
+      if (needsTrack) track = { ...newTrack(p.tracks.length), name: asset.name.slice(0, 40) };
+      const dest = track!;
+      const clip: Clip = { id: uid(), trackId: dest.id, assetId: asset.id, name: asset.name, startBeat: beat, offset: 0, duration: asset.duration, gain: 1 };
+      store().commit((q) => ({ ...q, tracks: needsTrack ? [...q.tracks, dest] : q.tracks, clips: [...q.clips, clip] }));
+      store().select(clip.id, dest.id);
+      target = dest.id;
+      beat = atBeat ?? beat;
+    } catch (e) {
+      fail(e);
+    }
+  }
+  useUi.setState({ busy: null });
+}
+
+type Selection = { p: Project } & ({ clip: Clip; note?: undefined } | { note: NoteClip; clip?: undefined });
+
+const selected = (): Selection | null => {
+  const { project, selectedClip } = store();
+  const clip = project?.clips.find((c) => c.id === selectedClip);
+  const note = project?.noteClips.find((c) => c.id === selectedClip);
+  const any = clip ?? note;
+  if (!project || !any) return null;
+  if (project.tracks.find((t) => t.id === any.trackId)?.locked) {
+    store().notify("La pista está bloqueada.", true);
+    return null;
+  }
+  return clip ? { p: project, clip } : { p: project, note: note! };
+};
+
+export function splitSelected() {
+  const sel = selected();
+  if (!sel) return;
+  const at = snapBeat(engine.getPositionBeats(), useUi.getState().snap);
+  const fail = () => store().notify("Coloca el cursor (clic en la regla) dentro del clip para cortarlo.", true);
+  if (sel.note) {
+    const parts = splitNoteClip(sel.note, at);
+    if (!parts) return fail();
+    store().commit((p) => ({ ...p, noteClips: p.noteClips.flatMap((c) => (c.id === sel.note.id ? parts : [c])) }));
+    return store().select(parts[1].id);
+  }
+  const parts = splitClip(sel.clip, at, sel.p.bpm);
+  if (!parts) return fail();
+  store().commit((p) => ({ ...p, clips: p.clips.flatMap((c) => (c.id === sel.clip.id ? parts : [c])) }));
+  store().select(parts[1].id);
+}
+
+const copyNoteClip = (c: NoteClip, patch: Partial<NoteClip>): NoteClip => ({ ...c, id: uid(), notes: c.notes?.map((n) => ({ ...n, id: uid() })), ...patch });
+
+export function duplicateSelected() {
+  const sel = selected();
+  if (!sel) return;
+  if (sel.note) {
+    const copy = copyNoteClip(sel.note, { startBeat: sel.note.startBeat + sel.note.length });
+    store().commit((p) => ({ ...p, noteClips: [...p.noteClips, copy] }));
+    return store().select(copy.id);
+  }
+  const copy = { ...sel.clip, id: uid(), startBeat: clipEndBeat(sel.clip, sel.p.bpm) };
+  store().commit((p) => ({ ...p, clips: [...p.clips, copy] }));
+  store().select(copy.id);
+}
+
+export function deleteSelected() {
+  const sel = selected();
+  if (!sel) return;
+  const id = (sel.clip ?? sel.note).id;
+  store().commit((p) => ({ ...p, clips: p.clips.filter((c) => c.id !== id), noteClips: p.noteClips.filter((c) => c.id !== id) }));
+  store().select(null);
+}
+
+export const isAudioTrack = (t: { kind?: TrackKind }) => !t.kind || t.kind === "audio";
+
+export function openEditor(trackId: string, clipId?: string) {
+  const p = store().project!;
+  const clip = p.noteClips.find((c) => c.id === clipId) ?? p.noteClips.find((c) => c.trackId === trackId);
+  useUi.setState({
+    editor: trackId,
+    editorClip: clip?.id ?? null,
+    patternId: clip?.patternId ?? useUi.getState().patternId,
+    selectedNote: null,
+    mixerOpen: false,
+  });
+}
+
+/** Crea una pista de instrumento con su primer clip en el compás del cursor. */
+export function addInstrument(kind: "drum" | "synth") {
+  const p = store().project;
+  if (!p) return;
+  const n = p.tracks.filter((t) => t.kind === kind).length + 1;
+  const track = {
+    ...newTrack(p.tracks.length),
+    name: `${kind === "drum" ? "Batería" : "Synth"} ${n}`,
+    kind,
+    ...(kind === "drum" ? { kit: defaultKit() } : { synth: defaultSynth() }),
+  };
+  const pattern = kind === "drum" ? (p.patterns.find((x) => x.id === useUi.getState().patternId) ?? p.patterns[0] ?? newPattern(0)) : null;
+  const clip = noteClipFor(track.id, Math.floor(engine.getPositionBeats() / 4) * 4, pattern?.id);
+  if (pattern) clip.name = pattern.name;
+  store().commit((q) => ({
+    ...q,
+    tracks: [...q.tracks, track],
+    patterns: pattern && !q.patterns.some((x) => x.id === pattern.id) ? [...q.patterns, pattern] : q.patterns,
+    noteClips: [...q.noteClips, clip],
+  }));
+  store().select(clip.id, track.id);
+  openEditor(track.id, clip.id);
+}
+
+const noteClipFor = (trackId: string, startBeat: number, patternId?: string): NoteClip => ({
+  id: uid(),
+  trackId,
+  name: patternId ? "Patrón" : "MIDI",
+  startBeat,
+  length: patternId ? PATTERN_BEATS : 8,
+  offset: 0,
+  ...(patternId ? { patternId } : { notes: [] }),
+});
+
+/** Añade un clip MIDI o del patrón abierto. Sin `atBeat`, después del último clip de la pista. */
+export function addNoteClip(trackId: string, atBeat?: number) {
+  const p = store().project!;
+  const track = p.tracks.find((t) => t.id === trackId);
+  if (!track || isAudioTrack(track)) return;
+  if (track.locked) return store().notify("La pista está bloqueada.", true);
+  const pattern = track.kind === "drum" ? p.patterns.find((x) => x.id === useUi.getState().patternId) ?? p.patterns[0] : undefined;
+  if (track.kind === "drum" && !pattern) return store().notify("Crea primero un patrón.", true);
+  const end = Math.max(0, ...p.noteClips.filter((c) => c.trackId === trackId).map((c) => c.startBeat + c.length));
+  const clip = noteClipFor(trackId, atBeat ?? end, pattern?.id);
+  if (pattern) clip.name = pattern.name;
+  store().commit((q) => ({ ...q, noteClips: [...q.noteClips, clip] }));
+  store().select(clip.id, trackId);
+  openEditor(trackId, clip.id);
+}
+
+export async function togglePattern(patternId: string, trackId: string) {
+  try {
+    if (useUi.getState().recording) return;
+    if (engine.auditioning === patternId) engine.stop();
+    else await engine.playPattern(patternId, trackId);
+    useUi.setState({ playing: engine.playing });
+  } catch (e) {
+    fail(e);
+  }
+}
+
+export function addTrack() {
+  const p = store().project;
+  if (!p) return;
+  const t = newTrack(p.tracks.length);
+  store().commit((q) => ({ ...q, tracks: [...q.tracks, t] }));
+  store().select(null, t.id);
+}
+
+export function duplicateTrack(id: string) {
+  store().commit((p) => {
+    const i = p.tracks.findIndex((t) => t.id === id);
+    if (i < 0) return p;
+    const copy = { ...structuredClone(p.tracks[i]), id: uid(), name: `${p.tracks[i].name} (copia)` };
+    return {
+      ...p,
+      tracks: [...p.tracks.slice(0, i + 1), copy, ...p.tracks.slice(i + 1)],
+      clips: [...p.clips, ...p.clips.filter((c) => c.trackId === id).map((c) => ({ ...c, id: uid(), trackId: copy.id }))],
+      noteClips: [...p.noteClips, ...p.noteClips.filter((c) => c.trackId === id).map((c) => copyNoteClip(c, { trackId: copy.id }))],
+    };
+  });
+}
+
+export function deleteTrack(id: string) {
+  store().commit((p) => ({ ...p, tracks: p.tracks.filter((t) => t.id !== id), clips: p.clips.filter((c) => c.trackId !== id), noteClips: p.noteClips.filter((c) => c.trackId !== id) }));
+  if (useUi.getState().editor === id) useUi.setState({ editor: null });
+  store().select(null, store().project?.tracks[0]?.id ?? null);
+}
+
+export function toggleMetronome() {
+  const on = !useUi.getState().metronome;
+  useUi.setState({ metronome: on });
+  engine.setMetronome(on);
+}
+
+export const toggleLoop = () => store().commit((p) => ({ ...p, loop: { ...p.loop, on: !p.loop.on } }));
+
+export function download(blob: Blob, name: string) {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 30000);
+}
+
+export async function exportWav() {
+  const p = store().project;
+  if (!p || useUi.getState().busy) return;
+  useUi.setState({ busy: "Renderizando WAV…" });
+  try {
+    const { blob, peak } = await renderMix(p, (id) => engine.getBuffer(id));
+    download(blob, `${p.name.replace(/[^\p{L}\p{N} _.-]/gu, "").trim() || "mezcla"}.wav`);
+    if (peak > 1) store().notify("WAV exportado, pero la mezcla satura. Baja el volumen master y vuelve a exportar.", true);
+    else store().notify("WAV exportado.");
+  } catch (e) {
+    store().notify(`La exportación falló: ${(e as Error).message}`, true);
+  } finally {
+    useUi.setState({ busy: null });
+  }
+}
+
+export { peaksCache };
