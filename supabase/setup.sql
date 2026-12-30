@@ -58,3 +58,7 @@ create policy "community publish"
     and bpm between 40 and 300
     and size_bytes between 1 and 8388608
   );
+
+-- Permisos de tabla para la API (sin esto PostgREST devuelve 401 aunque
+-- existan las políticas RLS; RLS sigue mandando sobre qué filas se ven).
+grant select, insert on public.community_projects to anon, authenticated;
