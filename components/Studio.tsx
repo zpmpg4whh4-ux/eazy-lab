@@ -75,7 +75,7 @@ export default function Studio() {
     window.addEventListener("pagehide", flush);
     window.addEventListener("beforeunload", guard);
     document.addEventListener("visibilitychange", flush);
-    if ("serviceWorker" in navigator && process.env.NODE_ENV === "production") void navigator.serviceWorker.register("/sw.js");
+    if ("serviceWorker" in navigator && process.env.NODE_ENV === "production") void navigator.serviceWorker.register(`${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/sw.js`);
     return () => {
       window.removeEventListener("keydown", onKey);
       window.removeEventListener("pagehide", flush);

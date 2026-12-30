@@ -2,6 +2,10 @@
 
 Estación de trabajo de audio digital (PWA) de **Eazy Money Records**. Versión 0.3: fundación, DAW básico, producción y creación de beats (fases 1–4, sin sampler), con plantillas y presets de trap/reguetón.
 
+**En vivo (gratis, GitHub Pages):** https://zpmpg4whh4-ux.github.io/eazy-lab/
+
+Cada push a `main` republica la página automáticamente (`.github/workflows/deploy.yml`): compila la exportación estática con base `/eazy-lab` y genera los iconos PNG desde el diseño SVG (`scripts/generate-icons.py`).
+
 ## Instalación y ejecución
 
 Requiere Node.js 20 o superior y pnpm.
@@ -19,7 +23,7 @@ pnpm build && pnpm start
 
 ### Usarlo en el celular
 
-El micrófono y la instalación como app **exigen HTTPS** (o `localhost`). Abrir `http://IP-de-tu-compu:3000` desde el teléfono no permitirá grabar. Opciones: publicar en un hosting con HTTPS (por ejemplo, el plan gratuito de Vercel; revisa sus condiciones si el uso es comercial) o `pnpm dev --experimental-https` en tu red local.
+El micrófono y la instalación como app **exigen HTTPS** (o `localhost`). Abrir `http://IP-de-tu-compu:3000` desde el teléfono no permitirá grabar. La versión publicada en GitHub Pages ya tiene HTTPS. En local, `pnpm dev --experimental-https` sirve para probar en tu red.
 
 Instalar: Chrome/Edge → «Instalar app»; iPhone (Safari) → Compartir → «Añadir a pantalla de inicio».
 
