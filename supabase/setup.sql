@@ -62,3 +62,41 @@ create policy "community publish"
 -- Permisos de tabla para la API (sin esto PostgREST devuelve 401 aunque
 -- existan las políticas RLS; RLS sigue mandando sobre qué filas se ven).
 grant select, insert on public.community_projects to anon, authenticated;
+
+-- ---------------------------------------------------------------------------
+-- v0.7 · Límites anti-llenado (ejecuta también esta parte si ya tenías la
+-- tabla creada: es idempotente y no borra nada).
+-- Sin cuentas no se puede limitar por persona, así que se limita el total:
+-- máximo 400 proyectos y 350 MB guardados, y máximo 60 publicaciones al
+-- día entre todos. Al llegar al tope, publicar devuelve un error claro y
+-- toca borrar filas viejas desde el Table Editor.
+create or replace function public.community_guard()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  total_rows bigint;
+  total_bytes bigint;
+  today_rows bigint;
+begin
+  select count(*), coalesce(sum(size_bytes), 0) into total_rows, total_bytes
+    from public.community_projects;
+  if total_rows >= 400 or total_bytes + new.size_bytes > 350 * 1024 * 1024 then
+    raise exception 'La comunidad está llena por ahora. Inténtalo más tarde.';
+  end if;
+  select count(*) into today_rows
+    from public.community_projects
+    where created_at > now() - interval '24 hours';
+  if today_rows >= 60 then
+    raise exception 'Hoy ya se publicaron muchos proyectos en la comunidad. Vuelve mañana.';
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists community_guard_trigger on public.community_projects;
+create trigger community_guard_trigger
+  before insert on public.community_projects
+  for each row execute function public.community_guard();

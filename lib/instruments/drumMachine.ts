@@ -60,17 +60,23 @@ export function playDrum(ctx: BaseAudioContext, out: AudioNode, sound: DrumSound
       tone("sine", 150, 45, 0.12, 1, 0.45);
       break;
     case "snare":
+      // Capas: cuerpo + ruido + chasquido, como un snare de trap.
       tone("triangle", 220, 160, 0.08, 0.5, 0.15);
       hiss("highpass", 1500, 0.6, 0.2);
+      hiss("bandpass", 3200, 0.35, 0.08);
       break;
     case "clap":
       for (const d of [0, 0.012, 0.024]) hiss("bandpass", 1200, 0.7, d === 0.024 ? 0.18 : 0.02, at + d);
+      hiss("highpass", 4500, 0.25, 0.22, at + 0.024);
       break;
     case "hat":
+      // Ruido + parcial metálico: se distingue en bocina pequeña.
       hiss("highpass", 7000, 0.45, 0.05);
+      tone("square", 9800, 9200, 0.03, 0.08, 0.04);
       break;
     case "openhat":
       hiss("highpass", 7000, 0.4, 0.35);
+      tone("square", 9800, 9000, 0.2, 0.06, 0.3);
       break;
     case "tom":
       tone("sine", 200, 100, 0.2, 0.7, 0.3);

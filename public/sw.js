@@ -1,20 +1,50 @@
-// Caché mínima para abrir EAZY LAB sin conexión. Los proyectos viven en IndexedDB, no aquí.
-const CACHE = "eazy-lab-v3";
+// Caché para abrir EAZY LAB sin conexión (incluido el encoder MP3, que es
+// un chunk perezoso: se precarga rastreando los JS de _next/static).
+// Los proyectos viven en IndexedDB, no aquí.
+const CACHE = "eazy-lab-v4";
 // La app puede vivir en la raíz o en una subcarpeta (GitHub Pages: /eazy-lab/).
 const BASE = new URL(self.registration.scope).pathname.replace(/\/$/, "");
 
-self.addEventListener("install", () => self.skipWaiting());
+async function precache() {
+  const cache = await caches.open(CACHE);
+  const page = await fetch(`${BASE}/`);
+  const html = await page.clone().text();
+  await cache.put(`${BASE}/`, page);
+  const seen = new Set();
+  let frontier = [...new Set(html.match(/\/[^"'\s)]*_next\/static\/[^"'\s)]+/g) || [])];
+  // Rastrea los chunks referenciados desde otros JS (p. ej. lamejs del MP3).
+  for (let depth = 0; depth < 3 && frontier.length; depth++) {
+    const next = [];
+    await Promise.all(
+      frontier.map(async (url) => {
+        if (seen.has(url)) return;
+        seen.add(url);
+        try {
+          const res = await fetch(url);
+          if (!res.ok) return;
+          await cache.put(url, res.clone());
+          if (url.endsWith(".js")) {
+            const text = await res.text();
+            for (const m of text.matchAll(/static\/chunks\/[A-Za-z0-9._/-]+\.js/g)) {
+              next.push(`${BASE}/_next/${m[0]}`);
+            }
+          }
+        } catch {
+          /* sin red en la instalación: se cacheará al usarlo */
+        }
+      }),
+    );
+    frontier = next;
+  }
+}
+
+self.addEventListener("install", (event) => {
+  event.waitUntil(precache().catch(() => {}).then(() => self.skipWaiting()));
+});
 self.addEventListener("activate", (event) => {
   event.waitUntil(
     (async () => {
       for (const key of await caches.keys()) if (key !== CACHE) await caches.delete(key);
-      const cache = await caches.open(CACHE);
-      // Precarga la página y sus recursos: en la primera visita aún no pasaban por el service worker.
-      const page = await fetch(`${BASE}/`);
-      const html = await page.clone().text();
-      await cache.put(`${BASE}/`, page);
-      const assets = [...new Set(html.match(/\/[^"'\s)]*_next\/static\/[^"'\s)]+/g) || [])];
-      await Promise.all(assets.map((url) => cache.add(url).catch(() => {})));
       await self.clients.claim();
     })(),
   );

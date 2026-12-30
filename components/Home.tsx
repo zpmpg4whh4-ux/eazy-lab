@@ -26,7 +26,7 @@ const base = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
 export function Cover({ title, subtitle, className = "" }: { title: string; subtitle?: string; className?: string }) {
   let hash = 0;
   for (const ch of title) hash = (hash * 31 + ch.charCodeAt(0)) % 360;
-  const hue = 300 + (hash % 60); // familia rosa/magenta/violeta
+  const hue = hash; // todo el círculo: cada proyecto con su color propio
   return (
     <div
       aria-hidden
@@ -145,7 +145,7 @@ export default function Home() {
 
       <div id="inicio-top" className="min-h-0 flex-1 overflow-y-auto">
         <div className="mx-auto w-full max-w-5xl px-4 pt-5 pb-24 sm:pb-8">
-          <p className="text-sm text-mute">¿Qué vamos a crear hoy? 💖</p>
+          <p className="text-sm text-mute">¿Qué vamos a crear hoy?</p>
           <h1 className="mb-5 text-3xl font-black tracking-tight">Crear</h1>
 
           <section id="inicio-crear" aria-label="Crear proyecto" className="scroll-mt-4">
@@ -231,7 +231,7 @@ export default function Home() {
                         <span className="truncate font-bold">{p.name}</span>
                         {p.id === current.id && <span className="shrink-0 rounded-full bg-violet/20 px-2 py-0.5 text-[10px] font-bold tracking-wider text-violet-soft uppercase">Actual</span>}
                       </div>
-                      <div className="mb-2 text-xs text-mute">{dateLabel(p.updatedAt)} · {p.bpm} BPM · {p.key} · {p.tracks.length} pistas</div>
+                      <div className="mb-2 text-xs text-mute">{dateLabel(p.updatedAt)} · {p.bpm} BPM · {p.key} · {p.tracks.length} pista{p.tracks.length === 1 ? "" : "s"}</div>
                       <div className="flex flex-wrap gap-1">
                         <Button className="mini !bg-violet font-bold text-white" onClick={() => void openLocal(p)}>Abrir</Button>
                         <Button className="mini" onClick={() => setPublish(p)} title="Publicar en la comunidad para que cualquiera lo abra">
@@ -255,7 +255,7 @@ export default function Home() {
             </SectionTitle>
             {!configured ? (
               <div className="card p-4">
-                <p className="font-bold">Comunidad por conectar ☁️</p>
+                <p className="font-bold">Comunidad por conectar</p>
                 <p className="mt-1 text-sm text-mute">
                   Aquí van a aparecer los proyectos que publiquen tú y tu crew, para abrirlos desde cualquier teléfono. Falta crear la nube gratis de
                   Supabase y conectar sus claves; mientras tanto tus proyectos se guardan en este dispositivo y puedes compartirlos con «Respaldo».
@@ -269,7 +269,7 @@ export default function Home() {
             ) : community === null ? (
               <p className="card p-4 text-sm text-mute">Cargando proyectos de la comunidad…</p>
             ) : community.length === 0 ? (
-              <p className="card p-4 text-sm text-mute">Todavía nadie publica. Sé el primero: toca «Publicar» en uno de tus proyectos. 🔥</p>
+              <p className="card p-4 text-sm text-mute">Todavía nadie publica. Sé el primero: toca «Publicar» en uno de tus proyectos.</p>
             ) : (
               <ul className="grid gap-2 sm:grid-cols-2">
                 {community.map((item) => (

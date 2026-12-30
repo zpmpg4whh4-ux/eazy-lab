@@ -10,7 +10,7 @@ export interface FxNode {
   dispose(): void;
 }
 
-export const EFFECT_ORDER: EffectName[] = ["autotune", "filter", "distortion", "eq", "compressor", "delay", "reverb"];
+export const EFFECT_ORDER: EffectName[] = ["autotune", "filter", "gate", "eq", "compressor", "deesser", "distortion", "delay", "reverb"];
 
 export const EFFECT_UI: Record<EffectName, { label: string; params: [key: string, label: string, min: number, max: number, step: number][] }> = {
   autotune: { label: "Autotune (tonalidad del proyecto)", params: [["retune", "Velocidad", 0, 1, 0.01], ["amount", "Corrección", 0, 1, 0.01], ["mix", "Mezcla", 0, 1, 0.01]] },
@@ -18,7 +18,9 @@ export const EFFECT_UI: Record<EffectName, { label: string; params: [key: string
   distortion: { label: "Distorsión", params: [["amount", "Cantidad", 0, 1, 0.01]] },
   eq: { label: "Ecualizador", params: [["low", "Graves (dB)", -18, 18, 0.5], ["mid", "Medios (dB)", -18, 18, 0.5], ["high", "Agudos (dB)", -18, 18, 0.5]] },
   compressor: { label: "Compresor", params: [["threshold", "Umbral (dB)", -60, 0, 1], ["ratio", "Ratio", 1, 20, 0.5], ["attack", "Ataque (s)", 0, 0.5, 0.005], ["release", "Release (s)", 0.02, 1, 0.01]] },
-  delay: { label: "Delay", params: [["time", "Tiempo (s)", 0.02, 1.5, 0.01], ["feedback", "Feedback", 0, 0.85, 0.01], ["mix", "Mezcla", 0, 1, 0.01]] },
+  gate: { label: "Puerta de ruido", params: [["threshold", "Umbral (dB)", -60, -10, 1]] },
+  deesser: { label: "De-esser", params: [["amount", "Cantidad", 0, 1, 0.01]] },
+  delay: { label: "Delay a tempo", params: [["feedback", "Feedback", 0, 0.85, 0.01], ["mix", "Mezcla", 0, 1, 0.01]] },
   reverb: { label: "Reverb", params: [["decay", "Cola (s)", 0.2, 6, 0.1], ["mix", "Mezcla", 0, 1, 0.01]] },
 };
 
@@ -73,8 +75,80 @@ function wetDry(ctx: BaseAudioContext, build: (send: GainNode, wet: GainNode) =>
   return { input, output, wet, dispose };
 }
 
-export function createEffect<K extends EffectName>(ctx: BaseAudioContext, name: K, initial: Effects[K], key = "C menor"): FxNode {
+/** Divisiones musicales del delay, en beats. */
+export const DELAY_DIVISIONS: [beats: number, label: string][] = [
+  [1, "1/4"],
+  [0.75, "1/8·"],
+  [0.5, "1/8"],
+  [0.25, "1/16"],
+];
+
+/** Segundos del delay según división y BPM (proyectos viejos: su time guardado). */
+export function delaySeconds(delay: Effects["delay"], bpm: number): number {
+  if (delay.division && delay.division > 0) return Math.min(2, (60 / Math.max(40, Math.min(300, bpm || 120))) * delay.division);
+  return Math.max(0.02, Math.min(2, delay.time || 0.3));
+}
+
+// Puerta de ruido y de-esser en un AudioWorklet compartido. Sin worklet,
+// ambos dejan pasar la señal seca (igual que el autotune).
+const VOICE_PROCESSOR = `
+class EazyVoiceFx extends AudioWorkletProcessor{
+  static get parameterDescriptors(){return[
+    {name:'mode',defaultValue:0,minValue:0,maxValue:1},
+    {name:'threshold',defaultValue:-42,minValue:-60,maxValue:0},
+    {name:'amount',defaultValue:0.5,minValue:0,maxValue:1},
+  ];}
+  constructor(){super();this.env=0;this.gain=1;this.hp=0;this.prev=0;}
+  process(inputs,outputs,params){
+    const input=inputs[0],output=outputs[0];
+    if(!input||!input[0]||!output||!output[0])return true;
+    const mode=params.mode[0],thr=Math.pow(10,params.threshold[0]/20),amount=params.amount[0];
+    const frames=input[0].length;
+    for(let i=0;i<frames;i++){
+      let mono=0;for(const ch of input)mono+=ch[i];mono/=input.length;
+      // Envolvente rápida para decidir puerta / eses.
+      this.env=Math.max(Math.abs(mono),this.env*0.995);
+      if(mode<0.5){
+        const target=this.env>thr?1:0;
+        this.gain+=(target-this.gain)*(target>this.gain?0.02:0.002);
+        for(let c=0;c<output.length;c++)output[c][i]=(input[c]?.[i]??mono)*this.gain;
+      }else{
+        // De-esser: resta parte del contenido agudo cuando pega fuerte.
+        this.hp=0.92*(this.hp+mono-this.prev);this.prev=mono;
+        const over=Math.max(0,Math.min(1,(this.env-0.12)/0.5));
+        const cut=amount*over*0.9;
+        for(let c=0;c<output.length;c++)output[c][i]=(input[c]?.[i]??mono)-this.hp*cut;
+      }
+    }
+    return true;
+  }
+}
+registerProcessor('eazy-voice-fx',EazyVoiceFx);
+`;
+const voiceRegistered = new WeakSet<BaseAudioContext>();
+const voiceRegistering = new WeakMap<BaseAudioContext, Promise<boolean>>();
+export function registerVoiceFx(ctx: BaseAudioContext): Promise<boolean> {
+  if (voiceRegistered.has(ctx)) return Promise.resolve(true);
+  let pending = voiceRegistering.get(ctx);
+  if (!pending) {
+    pending = (async () => {
+      try {
+        if (!ctx.audioWorklet) return false;
+        const url = URL.createObjectURL(new Blob([VOICE_PROCESSOR], { type: "application/javascript" }));
+        try { await ctx.audioWorklet.addModule(url); } finally { URL.revokeObjectURL(url); }
+        voiceRegistered.add(ctx);
+        return true;
+      } catch { return false; }
+    })();
+    voiceRegistering.set(ctx, pending);
+  }
+  return pending;
+}
+export const voiceFxReady = (ctx: BaseAudioContext) => voiceRegistered.has(ctx);
+
+export function createEffect<K extends EffectName>(ctx: BaseAudioContext, name: K, initial: Effects[K], key = "C menor", bpm = 120): FxNode {
   let currentKey = key;
+  let currentBpm = bpm;
   let fx: FxNode;
   switch (name) {
     case "autotune": {
@@ -140,6 +214,26 @@ export function createEffect<K extends EffectName>(ctx: BaseAudioContext, name: 
       });
       break;
     }
+    case "gate":
+    case "deesser": {
+      if (voiceFxReady(ctx)) {
+        const node = new AudioWorkletNode(ctx, "eazy-voice-fx", { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [2] });
+        fx = chain([node], (p) => {
+          const values: Record<string, number> = {
+            mode: name === "deesser" ? 1 : 0,
+            threshold: (p.threshold as number) ?? -42,
+            amount: (p.amount as number) ?? 0.5,
+          };
+          for (const [param, value] of Object.entries(values)) {
+            const audioParam = node.parameters.get(param);
+            if (audioParam) set(audioParam, value, ctx);
+          }
+        });
+      } else {
+        fx = chain([ctx.createGain()], () => {});
+      }
+      break;
+    }
     case "delay": {
       const d = ctx.createDelay(2);
       const fb = ctx.createGain();
@@ -153,7 +247,7 @@ export function createEffect<K extends EffectName>(ctx: BaseAudioContext, name: 
       fx = {
         ...n,
         update: (p) => {
-          set(d.delayTime, p.time as number, ctx);
+          set(d.delayTime, delaySeconds(p as unknown as Effects["delay"], currentBpm), ctx);
           set(fb.gain, p.feedback as number, ctx);
           set(n.wet.gain, p.mix as number, ctx);
         },
@@ -180,6 +274,7 @@ export function createEffect<K extends EffectName>(ctx: BaseAudioContext, name: 
   const baseUpdate = fx.update;
   fx.update = (p) => {
     if (typeof p.__key === "string") currentKey = p.__key;
+    if (typeof p.__bpm === "number") currentBpm = p.__bpm;
     baseUpdate(p);
   };
   fx.update(initial);
@@ -187,8 +282,8 @@ export function createEffect<K extends EffectName>(ctx: BaseAudioContext, name: 
 }
 
 /** Segundos extra que necesita el render para que delay/reverb no se corten. */
-export function fxTail(fx: Effects) {
-  const delay = fx.delay.on ? Math.min(12, fx.delay.time * (1 + Math.log(0.001) / Math.log(Math.max(0.01, fx.delay.feedback)))) : 0;
+export function fxTail(fx: Effects, bpm = 120) {
+  const delay = fx.delay.on ? Math.min(12, delaySeconds(fx.delay, bpm) * (1 + Math.log(0.001) / Math.log(Math.max(0.01, fx.delay.feedback)))) : 0;
   return (fx.reverb.on ? fx.reverb.decay : 0) + delay;
 }
 
@@ -196,14 +291,39 @@ export function fxTail(fx: Effects) {
  * Preset «Voz EAZY»: cadena vocal de trap/reguetón de un toque.
  * El delay va a corchea con puntillo según el BPM del proyecto.
  */
-export function vocalPreset(bpm: number): Effects {
-  return {
+export type VocalFlavor = "melodico" | "agresivo" | "adlib";
+export const VOCAL_FLAVORS: { id: VocalFlavor; name: string; text: string }[] = [
+  { id: "melodico", name: "Melódico", text: "Autotune marcado, delay y reverb de reguetón" },
+  { id: "agresivo", name: "Agresivo", text: "Presencia, compresión fuerte y saturación leve" },
+  { id: "adlib", name: "Ad-lib", text: "Eco y espacio para dobles y respuestas" },
+];
+
+export function vocalPreset(bpm: number, flavor: VocalFlavor = "melodico"): Effects {
+  const base: Effects = {
     autotune: { on: true, retune: 0.85, amount: 1, mix: 1 },
     filter: { on: true, type: 1, freq: 80, q: 0.7 },
+    gate: { on: true, threshold: -42 },
     distortion: { on: false, amount: 0.3 },
     eq: { on: true, low: -3, mid: 1, high: 2.5 },
     compressor: { on: true, threshold: -18, ratio: 3, attack: 0.01, release: 0.18 },
-    delay: { on: true, time: Math.min(1.5, (60 / Math.max(40, bpm)) * 0.75), feedback: 0.28, mix: 0.14 },
+    deesser: { on: true, amount: 0.5 },
+    delay: { on: true, time: Math.min(1.5, (60 / Math.max(40, bpm)) * 0.75), division: 0.75, feedback: 0.28, mix: 0.14 },
     reverb: { on: true, decay: 1.9, mix: 0.16 },
   };
+  if (flavor === "agresivo") {
+    base.autotune = { on: true, retune: 0.95, amount: 1, mix: 1 };
+    base.eq = { on: true, low: -4, mid: 2.5, high: 4 };
+    base.compressor = { on: true, threshold: -22, ratio: 5, attack: 0.004, release: 0.12 };
+    base.distortion = { on: true, amount: 0.18 };
+    base.deesser = { on: true, amount: 0.65 };
+    base.delay = { ...base.delay, division: 0.5, feedback: 0.2, mix: 0.08 };
+    base.reverb = { on: true, decay: 1.2, mix: 0.08 };
+  } else if (flavor === "adlib") {
+    base.autotune = { on: true, retune: 0.7, amount: 0.9, mix: 0.9 };
+    base.eq = { on: true, low: -5, mid: 0, high: 3 };
+    base.compressor = { on: true, threshold: -16, ratio: 3, attack: 0.01, release: 0.2 };
+    base.delay = { ...base.delay, division: 0.75, feedback: 0.45, mix: 0.32 };
+    base.reverb = { on: true, decay: 2.6, mix: 0.3 };
+  }
+  return base;
 }

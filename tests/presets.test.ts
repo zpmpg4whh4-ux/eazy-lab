@@ -68,7 +68,9 @@ describe("plantillas de proyecto", () => {
     // 808 grave tipo sub: senoidal, filtro bajo y decay largo.
     const bass = p.tracks[1];
     expect(bass.synth).toMatchObject({ wave1: "sine", mix: 0 });
-    expect(bass.synth!.cutoff).toBeLessThanOrEqual(400);
+    // v0.7: drive/mono/glide para oírse en bocina de celular (cutoff más abierto).
+    expect(bass.synth!.drive).toBeGreaterThan(0);
+    expect(bass.synth!.mono).toBe(true);
     expect(bass.synth!.decay).toBeGreaterThanOrEqual(0.8);
 
     const trackIds = new Set(p.tracks.map((t) => t.id));

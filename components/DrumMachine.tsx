@@ -5,10 +5,10 @@ import { db } from "@/lib/db/db";
 import * as a from "@/lib/store/actions";
 import { DRUM_PRESETS, patternFromPreset, presetById } from "@/lib/presets";
 import { patchTrack, useStore } from "@/lib/store/useProjectStore";
-import { defaultKit, DRUM_SOUNDS, DrumSound, newPattern, Pattern, Project, STEPS, Track, uid } from "@/lib/types";
+import { defaultKit, DRUM_SOUNDS, DrumSound, newPattern, Pattern, patternBars, Project, resizePattern, STEPS, Track, uid } from "@/lib/types";
 import { Button, Icon, Slider } from "./ui";
 
-const clone = (p: Pattern, name: string): Pattern => ({ id: uid(), name, steps: structuredClone(p.steps) });
+const clone = (p: Pattern, name: string): Pattern => ({ ...structuredClone(p), id: uid(), name });
 
 export default function DrumMachine({ track }: { track: Track }) {
   const patterns = useStore((s) => s.project!.patterns);
@@ -21,6 +21,8 @@ export default function DrumMachine({ track }: { track: Track }) {
   const [sampleFor, setSampleFor] = useState<DrumSound | null>(null);
   const [step, setStep] = useState<number | null>(null);
   const [auditioning, setAuditioning] = useState(false);
+  const [mode, setMode] = useState<"steps" | "velocity" | "rolls">("steps");
+  const [bar, setBar] = useState(0);
   const refresh = () => db.patterns.orderBy("name").toArray().then(setLibrary).catch(() => notify("No se pudo leer la biblioteca de patrones.", true));
 
   useEffect(() => void refresh(), []);
@@ -146,6 +148,43 @@ export default function DrumMachine({ track }: { track: Track }) {
         <Button className="!bg-violet text-white" onClick={() => a.addNoteClip(track.id)}>+ Al timeline</Button>
       </div>
 
+      <div className="mb-2 flex flex-wrap items-center gap-2">
+        <div className="flex overflow-hidden rounded-xl border border-line" role="group" aria-label="Modo de edición">
+          {([["steps", "Pasos"], ["velocity", "Fuerza"], ["rolls", "Rolls"]] as const).map(([id, label]) => (
+            <button key={id} type="button" aria-pressed={mode === id} onClick={() => setMode(id)}
+              className={`min-h-11 px-3 text-sm font-semibold ${mode === id ? "bg-violet text-white" : "bg-panel text-mute"}`}>
+              {label}
+            </button>
+          ))}
+        </div>
+        <label className="flex items-center gap-2 text-xs text-mute">
+          Swing {Math.round((pattern.swing ?? 0) * 100)}%
+          <Slider aria-label="Swing" className="w-28" min={0} max={0.6} step={0.01} value={pattern.swing ?? 0}
+            onValue={(v) => update(editPattern((p) => ({ ...p, swing: v })))} />
+        </label>
+        <div className="flex items-center gap-1" role="group" aria-label="Compases del patrón">
+          {([1, 2, 4] as const).map((bars) => (
+            <Button key={bars} active={patternBars(pattern) === bars} aria-label={`Patrón de ${bars} compás${bars > 1 ? "es" : ""}`}
+              onClick={() => { setBar(0); commit(editPattern((p) => resizePattern(p, bars))); }}>
+              {bars} compás{bars > 1 ? "es" : ""}
+            </Button>
+          ))}
+        </div>
+        {patternBars(pattern) > 1 && (
+          <div className="flex overflow-hidden rounded-xl border border-line" role="tablist" aria-label="Compás visible">
+            {Array.from({ length: patternBars(pattern) }, (_, i) => (
+              <button key={i} type="button" role="tab" aria-selected={bar === i} onClick={() => setBar(i)}
+                className={`min-h-11 px-3 text-sm font-semibold ${bar === i ? "bg-violet text-white" : "bg-panel text-mute"}`}>
+                {i + 1}
+              </button>
+            ))}
+          </div>
+        )}
+        <span className="text-xs text-mute">
+          {mode === "velocity" ? "Toca un paso activo para bajar su fuerza (100 → 70 → 40)." : mode === "rolls" ? "Toca un paso activo para ciclar roll ×1 → ×2 → ×3 (tresillo) → ×4." : "Toca para encender o apagar golpes."}
+        </span>
+      </div>
+
       <div className="overflow-x-auto pb-1">
         <div className="space-y-2 sm:w-max sm:space-y-1">
           {DRUM_SOUNDS.map(({ id, name }) => (
@@ -173,16 +212,44 @@ export default function DrumMachine({ track }: { track: Track }) {
               </div>
               {/* En el móvil, dos filas de 8 para ver el compás completo. */}
               <div className="grid grid-cols-8 gap-1 sm:flex">
-              {Array.from({ length: STEPS }, (_, i) => (
-                <button
-                  key={i}
-                  type="button"
-                  aria-label={`${name} paso ${i + 1}`}
-                  aria-pressed={pattern.steps[id][i]}
-                  onClick={() => commit(editPattern((p) => ({ ...p, steps: { ...p.steps, [id]: p.steps[id].map((v, j) => (j === i ? !v : v)) } })))}
-                  className={`h-9 rounded-md border transition sm:h-8 sm:w-8 ${i % 4 === 0 ? "sm:ml-1.5" : ""} ${pattern.steps[id][i] ? "border-violet-soft bg-[linear-gradient(160deg,#ff2ee6,#b800a8)] shadow-[0_0_12px_rgba(255,46,230,0.65),inset_0_1px_0_rgba(255,255,255,0.4)]" : i % 4 === 0 ? "border-[#43304a] bg-[#2a1a2e] hover:border-violet/60" : "border-[#2e2130] bg-[#1d1320] hover:border-violet/60"} ${step === i ? "ring-2 ring-white/90 ring-offset-1 ring-offset-black" : ""}`}
-                />
-              ))}
+              {Array.from({ length: STEPS }, (_, local) => {
+                const i = Math.min(bar, patternBars(pattern) - 1) * STEPS + local;
+                const on = pattern.steps[id][i];
+                const vel = pattern.velocity?.[id]?.[i] ?? 1;
+                const roll = pattern.rolls?.[id]?.[i] ?? 1;
+                const tap = () => {
+                  if (mode === "steps" || !on) {
+                    commit(editPattern((p) => ({ ...p, steps: { ...p.steps, [id]: p.steps[id].map((v, j) => (j === i ? !v : v)) } })));
+                  } else if (mode === "velocity") {
+                    const next = vel > 0.85 ? 0.7 : vel > 0.55 ? 0.4 : 1;
+                    commit(editPattern((p) => {
+                      const arr = Array.from({ length: p.steps[id].length }, (_, j) => p.velocity?.[id]?.[j] ?? 1);
+                      arr[i] = next;
+                      return { ...p, velocity: { ...p.velocity, [id]: arr } };
+                    }));
+                  } else {
+                    const next = roll >= 4 ? 1 : roll + 1;
+                    commit(editPattern((p) => {
+                      const arr = Array.from({ length: p.steps[id].length }, (_, j) => p.rolls?.[id]?.[j] ?? 1);
+                      arr[i] = next;
+                      return { ...p, rolls: { ...p.rolls, [id]: arr } };
+                    }));
+                  }
+                };
+                return (
+                  <button
+                    key={i}
+                    type="button"
+                    aria-label={`${name} paso ${i + 1}${on && mode === "velocity" ? `, fuerza ${Math.round(vel * 100)}%` : ""}${on && roll > 1 ? `, roll por ${roll}` : ""}`}
+                    aria-pressed={on}
+                    onClick={tap}
+                    style={on ? { opacity: 0.45 + vel * 0.55 } : undefined}
+                    className={`relative h-11 rounded-md border text-[10px] font-bold text-white transition sm:h-11 sm:w-9 ${local % 4 === 0 ? "sm:ml-1.5" : ""} ${on ? "border-violet-soft bg-violet" : local % 4 === 0 ? "border-[#43304a] bg-[#2a1a2e] hover:border-violet/60" : "border-[#2e2130] bg-[#1d1320] hover:border-violet/60"} ${step === i ? "ring-2 ring-white/90 ring-offset-1 ring-offset-black" : ""}`}
+                  >
+                    {on && roll > 1 ? `×${roll}` : on && mode === "velocity" ? Math.round(vel * 100) : ""}
+                  </button>
+                );
+              })}
               </div>
             </div>
           ))}

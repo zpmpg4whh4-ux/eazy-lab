@@ -9,6 +9,28 @@ import { SUPABASE_ANON_KEY, SUPABASE_URL } from "./config";
 export const MAX_COMMUNITY_BYTES = 8 * 1024 * 1024; // 8 MB por proyecto publicado
 export const MAX_TITLE_LENGTH = 80;
 export const MAX_ARTIST_LENGTH = 40;
+/** Tope en cliente: publicaciones por día desde este dispositivo. */
+export const MAX_PUBLISH_PER_DAY = 5;
+const PUBLISH_LOG = "eazy-lab:publish-log";
+
+export function publishQuotaLeft(now = Date.now()): number {
+  try {
+    const log = JSON.parse(localStorage.getItem(PUBLISH_LOG) ?? "[]") as number[];
+    const today = log.filter((t) => now - t < 24 * 60 * 60 * 1000);
+    return Math.max(0, MAX_PUBLISH_PER_DAY - today.length);
+  } catch {
+    return MAX_PUBLISH_PER_DAY;
+  }
+}
+
+function recordPublish(now = Date.now()) {
+  try {
+    const log = (JSON.parse(localStorage.getItem(PUBLISH_LOG) ?? "[]") as number[]).filter((t) => now - t < 24 * 60 * 60 * 1000);
+    localStorage.setItem(PUBLISH_LOG, JSON.stringify([...log, now]));
+  } catch {
+    /* sin almacenamiento: el límite del servidor sigue protegiendo */
+  }
+}
 
 export interface CommunityConfig {
   url: string;
@@ -144,11 +166,14 @@ export async function publishCommunityProject(
   config: CommunityConfig = communityConfig(),
   fetchFn: FetchFn = fetch,
 ): Promise<CommunityProject | null> {
+  if (typeof localStorage !== "undefined" && publishQuotaLeft() <= 0)
+    throw new Error(`Ya publicaste ${MAX_PUBLISH_PER_DAY} proyectos hoy desde este dispositivo. Vuelve mañana.`);
   const data = await request(config, "community_projects", {
     method: "POST",
     headers: { Prefer: "return=representation" },
     body: JSON.stringify(row),
   }, fetchFn);
+  if (typeof localStorage !== "undefined") recordPublish();
   return Array.isArray(data) ? mapCommunityRow(data[0]) : null;
 }
 

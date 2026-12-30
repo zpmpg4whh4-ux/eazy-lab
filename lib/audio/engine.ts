@@ -1,9 +1,10 @@
 // Motor central. Todo el audio se programa sobre AudioContext.currentTime; el setInterval solo
 // "rellena la agenda" con antelación, por lo que su imprecisión no afecta a la sincronía.
 import { playDrum, playSample } from "../instruments/drumMachine";
-import { playNote } from "../instruments/synthesizer";
-import { Clip, DrumSound, PATTERN_BEATS, Project } from "../types";
+import { NoteVoice, playNoteVoice } from "../instruments/synthesizer";
+import { Clip, DrumSound, patternBeats, patternStepCount, Project } from "../types";
 import { registerAutotune } from "../effects/autotune";
+import { registerVoiceFx } from "../effects";
 import { beatsToSec, secToBeats } from "./edit";
 import { Mixer } from "./mixer";
 import { applyClipGain } from "./fades";
@@ -32,6 +33,8 @@ class AudioEngine {
   private position = 0; // beat cuando está parado o en pausa
   private loopEnabled = true; // se desactiva mientras se graba
   private audition: { patternId: string; trackId: string } | null = null;
+  private monoVoices = new Map<string, { voice: NoteVoice; pitch: number }>();
+  private openHats = new Map<string, AudioScheduledSourceNode[]>();
   metronome = false;
   playing = false;
 
@@ -40,6 +43,7 @@ class AudioEngine {
     if (!this.ctx) {
       this.ctx = new AudioContext({ latencyHint: "interactive" });
       await registerAutotune(this.ctx); // si falla, el autotune deja pasar la señal seca
+      await registerVoiceFx(this.ctx); // puerta/de-esser; sin worklet pasan secos
       this.mixer = new Mixer(this.ctx);
       if (this.project) this.mixer.sync(this.project);
       // Al ocultar la pestaña los timers se frenan: se agenda más audio de inmediato.
@@ -51,6 +55,28 @@ class AudioEngine {
 
   get context() {
     return this.ctx;
+  }
+
+  /** Entrada de una pista (monitoreo de micrófono con sus FX). */
+  trackInput(trackId: string): AudioNode | undefined {
+    return this.mixer?.input(trackId);
+  }
+
+  /** Clics de cuenta de entrada: 4 golpes, el primero acentuado. */
+  countIn(at: number, bpm: number) {
+    const beatSec = 60 / Math.max(40, bpm);
+    for (let i = 0; i < 4; i++) this.click(at + i * beatSec, i === 0);
+  }
+
+  /** Pico antes del limitador (luz de clip del master). */
+  masterPeak(): number {
+    const meter = this.mixer?.masterPreMeter;
+    if (!meter) return 0;
+    const data = new Float32Array(meter.fftSize);
+    meter.getFloatTimeDomainData(data);
+    let peak = 0;
+    for (const v of data) peak = Math.max(peak, Math.abs(v));
+    return peak;
   }
 
   setBuffer(assetId: string, buffer: AudioBuffer) {
@@ -111,7 +137,10 @@ class AudioEngine {
       const clip = this.project.noteClips.find((c) => c.patternId === patternId && now >= c.startBeat && now < c.startBeat + c.length);
       if (clip) beat = now - clip.startBeat + clip.offset;
     }
-    return beat === undefined ? null : Math.floor(beat * 4) % (PATTERN_BEATS * 4);
+    if (beat === undefined) return null;
+    const pattern = this.project.patterns.find((x) => x.id === patternId);
+    const total = pattern ? patternStepCount(pattern) : 16;
+    return Math.floor(beat * 4) % total;
   }
 
   /** Escucha una nota o un golpe suelto a través de su pista. */
@@ -164,11 +193,13 @@ class AudioEngine {
     const p = this.project!;
     if (!this.audition) return p;
     const { patternId, trackId } = this.audition;
+    const pattern = p.patterns.find((x) => x.id === patternId);
+    const beats = pattern ? patternBeats(pattern) : 4;
     return {
       ...p,
       clips: [],
-      noteClips: [{ id: "audition", trackId, name: "", startBeat: 0, length: PATTERN_BEATS, offset: 0, patternId }],
-      loop: { on: true, startBeat: 0, endBeat: PATTERN_BEATS },
+      noteClips: [{ id: "audition", trackId, name: "", startBeat: 0, length: beats, offset: 0, patternId }],
+      loop: { on: true, startBeat: 0, endBeat: beats },
     };
   }
 
@@ -237,13 +268,34 @@ class AudioEngine {
     const when = Math.max(at, ctx.currentTime);
     const sampleId = ev.sound ? track.kit?.[ev.sound]?.sampleAssetId : undefined;
     const sampleBuffer = sampleId ? this.buffers.get(sampleId) : undefined;
-    const voices = ev.sound
-      ? sampleBuffer
+    let voices: AudioScheduledSourceNode[] = [];
+    if (ev.sound) {
+      // Choke: el hat cerrado corta el abierto de la misma pista.
+      if (ev.sound === "hat") {
+        for (const src of this.openHats.get(ev.trackId) ?? []) {
+          try { src.stop(when); } catch { /* ya terminó */ }
+        }
+        this.openHats.delete(ev.trackId);
+      }
+      voices = sampleBuffer
         ? playSample(ctx, out, sampleBuffer, ev.velocity, when)
-        : playDrum(ctx, out, ev.sound, ev.velocity, when)
-      : track.synth
-        ? playNote(ctx, out, track.synth, ev.pitch!, ev.velocity, when, duration)
-        : [];
+        : playDrum(ctx, out, ev.sound, ev.velocity, when);
+      if (ev.sound === "openhat") this.openHats.set(ev.trackId, voices);
+      // Sidechain kick → 808: baja las pistas de bajo con cada kick.
+      if (ev.sound === "kick" && (this.project!.sidechain ?? false)) {
+        for (const t of this.project!.tracks) {
+          if (t.kind === "synth" && (t.synth?.mono || /808|bajo|bass/i.test(t.name))) this.mixer!.duck(t.id, when);
+        }
+      }
+    } else if (track.synth) {
+      const prev = this.monoVoices.get(ev.trackId);
+      if (track.synth.mono && prev) prev.voice.cut(when);
+      const voice = playNoteVoice(ctx, out, track.synth, ev.pitch!, ev.velocity, when, duration, prev?.pitch);
+      if (track.synth.mono || (track.synth.glide ?? 0) > 0) {
+        this.monoVoices.set(ev.trackId, { voice, pitch: ev.pitch! });
+      }
+      voices = voice.sources;
+    }
     for (const v of voices) {
       this.sources.add(v);
       v.addEventListener("ended", () => this.sources.delete(v));
@@ -307,6 +359,8 @@ class AudioEngine {
       s.disconnect();
     }
     this.sources.clear();
+    this.monoVoices.clear();
+    this.openHats.clear();
     this.playing = false;
   }
 

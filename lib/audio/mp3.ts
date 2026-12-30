@@ -11,9 +11,25 @@ const toInt16 = (samples: Float32Array) => {
   return out;
 };
 
+let encoderModule: Promise<typeof import("@breezystack/lamejs")> | null = null;
+const loadEncoder = () => (encoderModule ??= import("@breezystack/lamejs"));
+
+/** Precarga el encoder (al abrir la app) para que el MP3 funcione sin conexión. */
+export function preloadMp3(): void {
+  loadEncoder().catch(() => {
+    encoderModule = null;
+  });
+}
+
 /** Codifica canales float a MP3 (192 kbps por defecto). */
 export async function encodeMp3(channels: Float32Array[], sampleRate: number, kbps = 192): Promise<Blob> {
-  const { Mp3Encoder } = await import("@breezystack/lamejs");
+  let Mp3Encoder: typeof import("@breezystack/lamejs").Mp3Encoder;
+  try {
+    ({ Mp3Encoder } = await loadEncoder());
+  } catch {
+    encoderModule = null;
+    throw new Error("No se pudo cargar el codificador MP3 (¿sin conexión en la primera visita?). Conéctate una vez, recarga la app y vuelve a exportar; el WAV sí funciona.");
+  }
   const left = toInt16(channels[0]);
   const right = toInt16(channels[1] ?? channels[0]);
   const encoder = new Mp3Encoder(2, sampleRate, kbps);

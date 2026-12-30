@@ -116,7 +116,7 @@ describe("migración v0.3 -> v0.4", () => {
     tracks[0] = { ...tracks[0], fx };
     old.clips = [{ id: "c", trackId: "t", assetId: "a", name: "x", startBeat: 0, offset: 0, duration: 1, gain: 1 }];
     const p = migrate(old as never);
-    expect(p.schema).toBe(3);
+    expect(p.schema).toBe(4);
     expect(p.tracks[0].fx.autotune.on).toBe(false);
     expect(p.clips[0].fadeIn).toBe(0);
     expect(p.clips[0].fadeOut).toBe(0);

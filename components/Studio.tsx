@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { Component, ReactNode, useEffect, useState } from "react";
 import * as a from "@/lib/store/actions";
 import { patchClip, patchNoteClip, useStore } from "@/lib/store/useProjectStore";
 import Home from "./Home";
@@ -11,6 +11,7 @@ import Timeline from "./Timeline";
 import TopBar from "./TopBar";
 import Transport from "./Transport";
 import { Button, Icon, Slider } from "./ui";
+import { preloadMp3 } from "@/lib/audio/mp3";
 
 function onKey(e: KeyboardEvent) {
   if (a.useUi.getState().screen !== "studio") return;
@@ -47,6 +48,8 @@ function onKey(e: KeyboardEvent) {
 
 function ClipGain() {
   const clip = useStore((s) => s.project!.clips.find((c) => c.id === s.selectedClip));
+  const clips = useStore((s) => s.project!.clips);
+  const takes = clip?.takeGroup ? clips.filter((c) => c.takeGroup === clip.takeGroup) : [];
   if (!clip) return null;
   const patch = (p: Parameters<typeof patchClip>[1]) => useStore.getState().update(patchClip(clip.id, p));
   const maxFade = Math.min(4, clip.duration / 2);
@@ -68,6 +71,16 @@ function ClipGain() {
         <Slider aria-label="Fundido de salida del clip" className="w-20" min={0} max={maxFade} step={0.01} value={clip.fadeOut ?? 0} onValue={(v) => patch({ fadeOut: v })} />
         <span className="tabular-nums">{(clip.fadeOut ?? 0).toFixed(2)}s</span>
       </label>
+      {takes.length > 1 && (
+        <span className="flex items-center gap-1" role="group" aria-label="Elegir toma">
+          Tomas
+          {takes.map((t, i) => (
+            <Button key={t.id} active={!t.muted} aria-pressed={!t.muted} title={`${t.name}${t.muted ? "" : " (suena)"}`} onClick={() => a.chooseTake(t.id)}>
+              {i + 1}
+            </Button>
+          ))}
+        </span>
+      )}
       <span className="flex items-center gap-1">
         Estirar a
         {[1, 2, 4].map((bars) => (
@@ -80,13 +93,58 @@ function ClipGain() {
   );
 }
 
+/** Si algo revienta, pantalla de recuperación en vez de pantalla muerta. */
+class Recovery extends Component<{ children: ReactNode }, { error: Error | null }> {
+  state = { error: null as Error | null };
+  static getDerivedStateFromError(error: Error) {
+    return { error };
+  }
+  render() {
+    if (!this.state.error) return this.props.children;
+    return (
+      <main className="flex h-dvh flex-col items-center justify-center gap-4 p-6 text-center">
+        <h1 className="text-xl font-black">Algo se trabó en el estudio</h1>
+        <p className="max-w-sm text-sm text-mute">
+          Tu proyecto está guardado en este dispositivo. Recarga para volver a entrar; si el problema sigue,
+          exporta un respaldo .eazylab desde Proyectos.
+        </p>
+        <p className="max-w-sm text-xs text-mute/70">{this.state.error.message}</p>
+        <Button className="!bg-violet px-5 text-white" onClick={() => location.reload()}>
+          Recargar EAZY LAB
+        </Button>
+      </main>
+    );
+  }
+}
+
+function CountIn() {
+  const countIn = a.useUi((s) => s.countIn);
+  if (countIn === null) return null;
+  return (
+    <div aria-live="assertive" aria-label={`Grabando en ${countIn}`} className="pointer-events-none fixed inset-0 z-[70] flex items-center justify-center bg-black/55">
+      <span key={countIn} className="anim-modal text-[9rem] leading-none font-black text-white drop-shadow-[0_0_35px_rgba(255,46,230,0.8)]">
+        {countIn}
+      </span>
+    </div>
+  );
+}
+
 export default function Studio() {
+  return (
+    <Recovery>
+      <StudioInner />
+    </Recovery>
+  );
+}
+
+function StudioInner() {
   const ready = useStore((s) => !!s.project);
   const notice = useStore((s) => s.notice);
   const { busy, mixerOpen, screen, pendingTool } = a.useUi();
   const [panel, setPanel] = useState<"projects" | "settings" | null>(null);
 
   useEffect(() => {
+    preloadMp3(); // el encoder queda en caché: MP3 también sin conexión
     void useStore.getState().boot();
     const flush = () => void useStore.getState().flush();
     const guard = (e: BeforeUnloadEvent) => {
@@ -181,6 +239,7 @@ export default function Studio() {
           <span className="font-bold tracking-[0.3em] uppercase">Cargando EAZY LAB…</span>
         </div>
       )}
+      <CountIn />
       {(notice || busy) && (
         <div role="status" className={`anim-modal fixed bottom-20 left-1/2 z-[60] w-max max-w-[92vw] -translate-x-1/2 rounded-xl border px-4 py-2.5 text-sm shadow-[0_18px_40px_rgba(0,0,0,0.65)] sm:bottom-4 ${notice?.error ? "border-red-500 bg-red-950" : "border-violet bg-panel"}`}>
           {notice?.text ?? busy}

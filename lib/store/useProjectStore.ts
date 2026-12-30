@@ -2,7 +2,8 @@ import { create } from "zustand";
 import { loadAssets, releaseUnusedAssets } from "../audio/assets";
 import { engine } from "../audio/engine";
 import { db, listProjects, saveProject } from "../db/db";
-import { Clip, migrate, newProject, NoteClip, Project, projectAssetIds, SCHEMA_VERSION, Track } from "../types";
+import { Clip, newProject, NoteClip, Project, projectAssetIds, Track } from "../types";
+import { validateProject } from "../audio/validate";
 
 export type SaveStatus = "saved" | "saving" | "error";
 
@@ -75,12 +76,18 @@ export const useStore = create<State>((set, get) => {
       try {
         const all = await listProjects();
         const last = localStorage.getItem(LAST);
+        // Si la sesión anterior no cerró limpia (cierre abrupto, iOS mató
+        // la PWA…), se recupera el último proyecto y se avisa.
+        const interrupted = localStorage.getItem("eazy-lab:session") === "open";
+        localStorage.setItem("eazy-lab:session", "open");
+        addEventListener("pagehide", () => localStorage.setItem("eazy-lab:session", "closed"));
         let p = all.find((x) => x.id === last) ?? all[0];
         if (!p) {
           p = newProject("Mi primer beat");
           await saveProject(p);
         }
         await get().open(p);
+        if (interrupted) get().notify("Sesión recuperada: tu proyecto quedó como lo dejaste.");
         void navigator.storage?.persist?.(); // pide al navegador no borrar los datos
       } catch (e) {
         get().notify(`No se pudo abrir el almacenamiento local: ${(e as Error).message}`, true);
@@ -89,8 +96,8 @@ export const useStore = create<State>((set, get) => {
 
     async open(raw) {
       await get().flush();
-      if (raw.schema > SCHEMA_VERSION) throw new Error("Proyecto creado con una versión más nueva.");
-      const p = migrate(raw);
+      // Validación completa: un proyecto dañado no tumba el estudio.
+      const p = validateProject(raw);
       const failed = await loadAssets(projectAssetIds(p));
       releaseUnusedAssets(projectAssetIds(p)); // el historial se reinicia al abrir: nada más los necesita
       engine.stop();

@@ -94,7 +94,14 @@ export function patternFromPreset(preset: DrumPreset): Pattern {
   for (const [sound, list] of Object.entries(preset.steps) as [DrumSound, number[]][]) {
     for (const step of list) if (step >= 1 && step <= 16) steps[sound][step - 1] = true;
   }
-  return { id: uid(), name: preset.name, steps };
+  // Swing y rolls de fábrica: el dembow respira y el hat de trap redobla.
+  const swing = preset.genre === "trap" ? 0.08 : 0.14;
+  const rolls: Pattern["rolls"] = {};
+  const hatRolls = Array(16).fill(1) as number[];
+  if (preset.id === "trap") hatRolls[15] = 4;
+  if (preset.id === "trap-latino") hatRolls[15] = 3; // tresillo de cierre
+  if (hatRolls.some((r) => r > 1)) rolls.hat = hatRolls;
+  return { id: uid(), name: preset.name, steps, bars: 1, swing, rolls };
 }
 
 // ---------- Plantillas de proyecto ----------
@@ -153,9 +160,12 @@ const synth808 = (): SynthSettings => ({
   decay: 1.2,
   sustain: 0.35,
   release: 0.4,
-  cutoff: 300,
+  cutoff: 900,
   resonance: 1,
-  volume: 0.9,
+  volume: 0.82,
+  drive: 0.45, // armónicos: el 808 se oye en la bocina del celular
+  glide: 0.06,
+  mono: true,
 });
 
 /** Piano eléctrico romántico: ataque rápido y cola larga, como keys de reguetón. */
@@ -265,19 +275,22 @@ export function createTemplateProject(templateId: string): Project {
   const preset = presetById(template.presetId)!;
   const pattern = patternFromPreset(preset);
 
-  const drums = track({ name: "Batería", color: "#FF2EE6", kind: "drum", kit: defaultKit(), volume: 0.85 });
-  const bass = track({ name: "808 / Bajo", color: "#B800A8", kind: "synth", synth: synth808(), volume: 0.9 });
+  const drums = track({ name: "Batería", color: "#FF2EE6", kind: "drum", kit: defaultKit(), volume: 0.78 });
+  const bass = track({ name: "808 / Bajo", color: "#B800A8", kind: "synth", synth: synth808(), volume: 0.8 });
   const melodyFx = defaultEffects();
-  melodyFx.delay = { on: true, time: 0.375, feedback: 0.3, mix: 0.22 };
+  melodyFx.delay = { on: true, time: 0.375, division: 0.75, feedback: 0.3, mix: 0.22 }; // 1/8 con puntillo, sigue el BPM
   melodyFx.reverb = { on: true, decay: 2, mix: 0.18 };
   const isPiano = template.id === "regueton";
-  const melody = track({ name: isPiano ? "Piano" : "Melodía", color: "#A78BFA", kind: "synth", synth: isPiano ? synthPiano() : synthMelody(), fx: melodyFx, volume: 0.75 });
+  const melody = track({ name: isPiano ? "Piano" : "Melodía", color: "#A78BFA", kind: "synth", synth: isPiano ? synthPiano() : synthMelody(), fx: melodyFx, volume: 0.62 });
   const voice = track({ name: "Voz", color: "#FF7DF0", kind: "audio", volume: 0.9, fx: vocalPreset(template.bpm) });
 
   return {
     ...newProject(template.projectName),
     bpm: template.bpm,
     key: template.key,
+    masterVolume: 0.82,
+    masterLimiter: true,
+    sidechain: true,
     loop: { on: true, startBeat: 0, endBeat: BEATS },
     tracks: [drums, bass, melody, voice],
     patterns: [pattern],

@@ -1,7 +1,8 @@
 // Respaldo de proyecto en un solo archivo .eazylab (JSON):
 // el proyecto completo + sus archivos de audio en base64.
 // Al importar siempre nace un proyecto nuevo: nunca pisa el actual.
-import { Asset, migrate, Project, SCHEMA_VERSION, uid } from "../types";
+import { Asset, Project, SCHEMA_VERSION, uid } from "../types";
+import { LIMITS, validateProject } from "./validate";
 
 export const BACKUP_FORMAT = "eazy-lab-backup";
 export const BACKUP_VERSION = 1;
@@ -81,12 +82,15 @@ export function parseBackup(text: string): { project: Project; assets: Asset[] }
   if (typeof p.schema === "number" && p.schema > SCHEMA_VERSION)
     throw new Error("Este proyecto es de una versión más nueva de EAZY LAB.");
   if (!Array.isArray(raw.assets)) throw new Error("El respaldo está dañado: faltan los audios.");
+  if (raw.assets.length > LIMITS.assets) throw new Error(`El respaldo trae más de ${LIMITS.assets} audios.`);
 
   const idMap = new Map<string, string>();
   const assets: Asset[] = [];
   for (const entry of raw.assets as unknown[]) {
     if (!isRecord(entry) || typeof entry.id !== "string" || typeof entry.data !== "string" || typeof entry.name !== "string")
       throw new Error("El respaldo está dañado: un audio no es válido.");
+    if (entry.data.length > 64 * 1024 * 1024)
+      throw new Error("El respaldo está dañado: un audio es demasiado grande.");
     let bytes: Uint8Array;
     try {
       bytes = base64ToBytes(entry.data);
@@ -99,15 +103,21 @@ export function parseBackup(text: string): { project: Project; assets: Asset[] }
       id,
       name: entry.name,
       mime: typeof entry.mime === "string" ? entry.mime : "audio/wav",
-      duration: typeof entry.duration === "number" ? entry.duration : 0,
-      peaks: Float32Array.from(Array.isArray(entry.peaks) ? (entry.peaks as number[]) : []),
+      duration: typeof entry.duration === "number" && Number.isFinite(entry.duration) ? Math.max(0, Math.min(LIMITS.durationSec, entry.duration)) : 0,
+      peaks: Float32Array.from(
+        Array.isArray(entry.peaks)
+          ? (entry.peaks as unknown[]).slice(0, 100000).map((v) => (typeof v === "number" && Number.isFinite(v) ? Math.max(0, Math.min(1, v)) : 0))
+          : [],
+      ),
       createdAt: typeof entry.createdAt === "number" ? entry.createdAt : Date.now(),
       data: bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer,
     });
   }
 
   const remap = (id: string) => idMap.get(id) ?? id;
-  const project = migrate({
+  // Validación completa: un respaldo mal formado (sin tonalidad, sin loop,
+  // parámetros imposibles…) se sanea o da error claro; nunca tumba el estudio.
+  const project = validateProject({
     ...(p as unknown as Project),
     id: uid(),
     createdAt: Date.now(),

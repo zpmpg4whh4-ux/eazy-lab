@@ -63,7 +63,7 @@ export function detectPitch(samples: Float32Array, sampleRate: number): number {
   for (let i = 0; i < n; i++) rms += samples[i] * samples[i];
   rms = Math.sqrt(rms / n);
   if (rms < 0.01) return 0;
-  const minLag = Math.floor(sampleRate / 600);
+  const minLag = Math.floor(sampleRate / 1400);
   const maxLag = Math.min(n - 1, Math.ceil(sampleRate / 65));
   const corrs = new Float32Array(maxLag + 2);
   let globalMax = 0;
@@ -135,7 +135,7 @@ class EazyAutotune extends AudioWorkletProcessor{
     for(let i=0;i<n;i++){let s=0;for(let j=0;j<ds;j++)s+=this.analysis[(this.aWrite+i*ds+j)%2048];x[i]=s/ds;}
     let rms=0;for(let i=0;i<n;i++)rms+=x[i]*x[i];
     if(Math.sqrt(rms/n)<0.01)return 1;
-    const minLag=Math.floor(sr/600),maxLag=Math.min(n-1,Math.ceil(sr/65));
+    const minLag=Math.floor(sr/1400),maxLag=Math.min(n-1,Math.ceil(sr/65));
     const corrs=new Float32Array(maxLag+2);let globalMax=0;
     for(let lag=minLag;lag<=maxLag;lag++){
       let corr=0,energy=0;
@@ -149,7 +149,10 @@ class EazyAutotune extends AudioWorkletProcessor{
       if(corrs[lag]>=0.9*globalMax&&corrs[lag]>=corrs[lag-1]&&corrs[lag]>=corrs[lag+1]){bestLag=lag;break;}
     }
     if(!bestLag)return 1;
-    const freq=sr/bestLag;
+    const a=corrs[bestLag-1],b=corrs[bestLag],c=corrs[bestLag+1];
+    const denom=a-2*b+c;
+    const shift=denom===0?0:Math.max(-1,Math.min(1,0.5*(a-c)/denom));
+    const freq=sr/(bestLag+shift);
     const midi=69+12*Math.log2(freq/440);
     const scale=(minor?MINOR:MAJOR).map(i=>(root+i)%12);
     let target=Math.round(midi),dist=1e9;

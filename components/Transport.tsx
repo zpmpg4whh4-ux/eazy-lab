@@ -117,7 +117,7 @@ export default function Transport() {
       {lastTake && project.clips.some((c) => c.id === lastTake) && !recording && (
         <>
           <Button onClick={a.playTake}>Escuchar toma</Button>
-          <Button onClick={a.retake}>Repetir toma</Button>
+          <Button onClick={a.retake}>Grabar otra toma</Button>
         </>
       )}
     </>

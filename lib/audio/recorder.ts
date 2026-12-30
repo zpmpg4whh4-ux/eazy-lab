@@ -13,6 +13,7 @@ export async function listInputs() {
 
 export class Recording {
   private chunks: Blob[] = [];
+  private monitor: GainNode | null = null;
   private constructor(
     private stream: MediaStream,
     private rec: MediaRecorder,
@@ -23,7 +24,7 @@ export class Recording {
     rec.ondataavailable = (e) => e.data.size && this.chunks.push(e.data);
   }
 
-  static async start(deviceId: string, processing: boolean): Promise<Recording> {
+  static async start(deviceId: string, processing: boolean, monitorTo?: AudioNode | null): Promise<Recording> {
     if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") {
       throw new Error("Este navegador no permite grabar. Usa HTTPS o localhost y un navegador actualizado.");
     }
@@ -50,9 +51,19 @@ export class Recording {
       const source = ctx.createMediaStreamSource(stream);
       const analyser = ctx.createAnalyser();
       analyser.fftSize = 1024;
-      source.connect(analyser); // sin conectar a la salida: no hay realimentación
+      source.connect(analyser);
+      let monitor: GainNode | null = null;
+      if (monitorTo) {
+        // Monitoreo con los FX de la pista. Solo seguro con audífonos con
+        // cable; sin ellos hay acople. Apagado por defecto en la UI.
+        monitor = ctx.createGain();
+        monitor.gain.value = 0.9;
+        source.connect(monitor);
+        monitor.connect(monitorTo);
+      }
       const started = new Promise<number>((res) => (rec.onstart = () => res(ctx.currentTime)));
       const recording = new Recording(stream, rec, source, analyser, 0);
+      recording.monitor = monitor;
       rec.start(250);
       recording.startedAt = await started;
       return recording;
@@ -73,6 +84,7 @@ export class Recording {
   stop(playStartedAt: number): Promise<Take> {
     return new Promise((resolve) => {
       this.rec.onstop = () => {
+        this.monitor?.disconnect();
         this.source.disconnect();
         this.stream.getTracks().forEach((t) => t.stop());
         resolve({

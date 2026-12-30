@@ -1,12 +1,12 @@
 "use client";
 import { useEffect, useState } from "react";
 import { listInputs } from "@/lib/audio/recorder";
-import { useUi } from "@/lib/store/actions";
+import { saveRecSettings, useUi } from "@/lib/store/actions";
 import { useStore } from "@/lib/store/useProjectStore";
 import { Button, Modal } from "./ui";
 
 export default function Settings({ onClose }: { onClose: () => void }) {
-  const { deviceId, processing, latencyMs } = useUi();
+  const { deviceId, processing, latencyMs, countInOn, monitor } = useUi();
   const loop = useStore((s) => s.project!.loop);
   const commit = useStore((s) => s.commit);
   const [inputs, setInputs] = useState<MediaDeviceInfo[]>([]);
@@ -22,7 +22,7 @@ export default function Settings({ onClose }: { onClose: () => void }) {
       <div className="space-y-4 text-sm">
         <label className="block">
           Micrófono
-          <select className="field mt-1 w-full" value={deviceId} onChange={(e) => useUi.setState({ deviceId: e.target.value })}>
+          <select className="field mt-1 w-full" value={deviceId} onChange={(e) => saveRecSettings({ deviceId: e.target.value })}>
             <option value="">Predeterminado del sistema</option>
             {inputs.map((d, i) => (
               <option key={d.deviceId} value={d.deviceId}>{d.label || `Micrófono ${i + 1}`}</option>
@@ -42,13 +42,24 @@ export default function Settings({ onClose }: { onClose: () => void }) {
           Permitir micrófono y ver dispositivos
         </Button>
         <label className="flex items-center gap-2">
-          <input type="checkbox" checked={processing} onChange={(e) => useUi.setState({ processing: e.target.checked })} />
+          <input type="checkbox" checked={processing} onChange={(e) => saveRecSettings({ processing: e.target.checked })} />
           Reducción de ruido y eco (útil sin audífonos; altera el timbre)
         </label>
         <label className="block">
           Compensación de latencia: {latencyMs} ms
-          <input type="range" className="w-full" min={0} max={400} step={5} value={latencyMs} onChange={(e) => useUi.setState({ latencyMs: Number(e.target.value) })} />
-          <span className="text-xs text-mute">Súbela si tus tomas suenan atrasadas respecto al beat.</span>
+          <input type="range" className="w-full" min={0} max={400} step={5} value={latencyMs} onChange={(e) => saveRecSettings({ latencyMs: Number(e.target.value) })} />
+          <span className="text-xs text-mute">Súbela si tus tomas suenan atrasadas respecto al beat. Se guarda en este dispositivo.</span>
+        </label>
+        <label className="flex min-h-11 items-center gap-2">
+          <input type="checkbox" className="h-5 w-5" checked={countInOn} onChange={(e) => saveRecSettings({ countInOn: e.target.checked })} />
+          Cuenta de entrada de 1 compás (4, 3, 2, 1) antes de grabar
+        </label>
+        <label className="flex min-h-11 items-center gap-2">
+          <input type="checkbox" className="h-5 w-5" checked={monitor} onChange={(e) => saveRecSettings({ monitor: e.target.checked })} />
+          <span>
+            Escucharme con efectos al grabar
+            <span className="block text-xs text-amber-300">Solo con audífonos con cable: sin ellos hay acople y se oye con retraso.</span>
+          </span>
         </label>
         <div className="flex items-center gap-2">
           Loop del compás

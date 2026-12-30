@@ -1,5 +1,5 @@
 // Cálculo puro de eventos. El motor los entrega al reloj de Web Audio (preciso a nivel de muestra).
-import { Clip, DRUM_SOUNDS, DrumSound, NoteClip, PATTERN_BEATS, Project } from "../types";
+import { Clip, DRUM_SOUNDS, DrumSound, NoteClip, patternBeats, patternStepCount, Project } from "../types";
 import { beatsToSec, clipEndBeat } from "./edit";
 
 export interface AudioEvent {
@@ -14,6 +14,7 @@ export interface AudioEvent {
 export function eventsInRange(clips: Clip[], bpm: number, fromBeat: number, toBeat = Infinity): AudioEvent[] {
   const out: AudioEvent[] = [];
   for (const clip of clips) {
+    if (clip.muted) continue; // toma descartada
     const start = Math.max(clip.startBeat, fromBeat);
     const end = Math.min(clipEndBeat(clip, bpm), toBeat);
     if (end - start <= 1e-6) continue;
@@ -71,16 +72,35 @@ function patternEvents(p: Project, clip: NoteClip, from: number, to: number, out
   const pattern = p.patterns.find((x) => x.id === clip.patternId);
   const kit = p.tracks.find((t) => t.id === clip.trackId)?.kit;
   if (!pattern) return;
+  const totalSteps = patternStepCount(pattern);
+  const swing = Math.max(0, Math.min(0.6, pattern.swing ?? 0));
   const origin = clip.startBeat - clip.offset; // beat del timeline donde cae el paso 0
   const first = Math.max(from, clip.startBeat);
-  for (let i = Math.ceil((first - origin) * 4 - 1e-6); origin + i / 4 < to - 1e-9; i++) {
-    const step = ((i % (PATTERN_BEATS * 4)) + PATTERN_BEATS * 4) % (PATTERN_BEATS * 4);
+  // Un paso con swing/rolls puede caer un poco después de su rejilla:
+  // se mira un paso antes para no perder golpes en el borde del segmento.
+  for (let i = Math.ceil((first - origin) * 4 - 1 - 1e-6); origin + i / 4 < to - 1e-9; i++) {
+    const step = ((i % totalSteps) + totalSteps) % totalSteps;
+    const swung = origin + i / 4 + (step % 2 === 1 ? swing * 0.25 : 0);
     for (const { id } of DRUM_SOUNDS) {
-      if (!pattern.steps[id][step] || kit?.[id].mute) continue;
-      out.push({ trackId: clip.trackId, beat: origin + i / 4, length: 0.25, velocity: kit?.[id].volume ?? 0.8, sound: id });
+      if (!pattern.steps[id]?.[step] || kit?.[id].mute) continue;
+      const velocity = (kit?.[id].volume ?? 0.8) * Math.max(0.05, Math.min(1, pattern.velocity?.[id]?.[step] ?? 1));
+      const roll = Math.max(1, Math.min(4, Math.round(pattern.rolls?.[id]?.[step] ?? 1)));
+      for (let r = 0; r < roll; r++) {
+        const beat = swung + (r * 0.25) / roll;
+        if (beat < from - 1e-9 || beat >= to - 1e-9) continue;
+        out.push({
+          trackId: clip.trackId,
+          beat,
+          length: 0.25 / roll,
+          velocity: velocity * (r === 0 ? 1 : 0.82),
+          sound: id,
+        });
+      }
     }
   }
 }
+
+export { patternBeats };
 
 /** Pista audible según mute/solo. */
 export function isAudible(p: Project, trackId: string) {

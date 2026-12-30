@@ -10,7 +10,7 @@ import { beatsToSec, clipEndBeat, secToBeats, snapBeat, splitClip, splitNoteClip
 import { engine } from "../audio/engine";
 import { renderMix } from "../audio/exporter";
 import { Recording } from "../audio/recorder";
-import { Clip, defaultKit, DrumSound, defaultSynth, newPattern, NoteClip, newTrack, PATTERN_BEATS, Project, projectAssetIds, TrackKind, uid } from "../types";
+import { Clip, defaultKit, DrumSound, defaultSynth, newPattern, NoteClip, newTrack, patternBeats, Project, projectAssetIds, TrackKind, uid } from "../types";
 import { patchClip, patchTrack, useStore } from "./useProjectStore";
 
 export type Screen = "home" | "studio";
@@ -35,6 +35,30 @@ interface Ui {
   deviceId: string;
   processing: boolean;
   latencyMs: number;
+  /** Cuenta de entrada activa (1 compás) y número en pantalla (4..1). */
+  countInOn: boolean;
+  countIn: number | null;
+  /** Monitoreo con FX (solo audífonos con cable). */
+  monitor: boolean;
+}
+
+// Ajustes de grabación persistentes por dispositivo (latencia incluida).
+const REC_SETTINGS = "eazy-lab:recording";
+const savedRec = (): Partial<Ui> => {
+  try {
+    return JSON.parse(localStorage.getItem(REC_SETTINGS) ?? "{}") as Partial<Ui>;
+  } catch {
+    return {};
+  }
+};
+export function saveRecSettings(patch: Partial<Pick<Ui, "deviceId" | "processing" | "latencyMs" | "countInOn" | "monitor">>) {
+  useUi.setState(patch);
+  const { deviceId, processing, latencyMs, countInOn, monitor } = useUi.getState();
+  try {
+    localStorage.setItem(REC_SETTINGS, JSON.stringify({ deviceId, processing, latencyMs, countInOn, monitor }));
+  } catch {
+    /* almacenamiento lleno: el ajuste vive en memoria */
+  }
 }
 
 export const useUi = create<Ui>(() => ({
@@ -56,6 +80,10 @@ export const useUi = create<Ui>(() => ({
   deviceId: "",
   processing: false,
   latencyMs: 0,
+  countInOn: true,
+  countIn: null,
+  monitor: false,
+  ...(typeof localStorage !== "undefined" ? savedRec() : {}),
 }));
 
 useStore.subscribe((s, prev) => {
@@ -104,9 +132,23 @@ export async function toggleRecord() {
     }
     if (track.locked) throw new Error("La pista seleccionada está bloqueada.");
     engine.pause();
-    const { deviceId, processing } = useUi.getState();
-    rec = await Recording.start(deviceId, processing);
+    const { deviceId, processing, countInOn, monitor } = useUi.getState();
+    await engine.init();
+    engine.sync(project);
+    rec = await Recording.start(deviceId, processing, monitor ? engine.trackInput(track.id) : null);
     const startBeat = engine.getPositionBeats();
+    if (countInOn) {
+      // Cuenta de entrada de 1 compás: clics + 4,3,2,1 en pantalla.
+      const ctx = engine.context!;
+      const beatSec = 60 / project.bpm;
+      const at = ctx.currentTime + 0.08;
+      engine.countIn(at, project.bpm);
+      for (let i = 0; i < 4; i++) {
+        setTimeout(() => useUi.setState({ countIn: 4 - i }), Math.max(0, (at + i * beatSec - ctx.currentTime) * 1000));
+      }
+      await new Promise((r) => setTimeout(r, Math.max(0, (at + 4 * beatSec - ctx.currentTime) * 1000)));
+      useUi.setState({ countIn: null });
+    }
     const playAt = await engine.play({ loop: false });
     const peaks: number[] = [];
     const recording = rec;
@@ -139,13 +181,24 @@ async function finishRecording() {
     // Comprobar el proyecto antes de crear el asset: si el usuario cambió de
     // proyecto mientras grababa, no dejar un archivo huérfano en la base.
     if (store().project?.id !== current.projectId) return;
-    const n = store().project!.clips.filter((c) => c.name.startsWith("Toma ")).length + 1;
+    const existing = store().project!.clips.filter(
+      (c) => c.trackId === info.trackId && Math.abs(c.startBeat - info.startBeat) < 0.01 && (c.takeGroup || c.name.startsWith("Toma ")),
+    );
+    const n = existing.length + 1;
     const asset = await createAsset(take.blob, `Toma ${n}`);
     const ctx = engine.context!;
     const latency = (ctx.outputLatency || ctx.baseLatency || 0) + useUi.getState().latencyMs / 1000;
     const offset = Math.min(take.preRoll + latency, Math.max(0, asset.duration - 0.05));
-    const clip: Clip = { id: uid(), trackId: info.trackId, assetId: asset.id, name: asset.name, startBeat: info.startBeat, offset, duration: asset.duration - offset, gain: 1 };
-    store().commit((p) => ({ ...p, clips: [...p.clips, clip] }));
+    const group = existing[0]?.takeGroup ?? uid();
+    const clip: Clip = { id: uid(), trackId: info.trackId, assetId: asset.id, name: asset.name, startBeat: info.startBeat, offset, duration: asset.duration - offset, gain: 1, takeGroup: group };
+    store().commit((p) => ({
+      ...p,
+      clips: [
+        // La toma nueva suena; las anteriores del grupo quedan guardadas.
+        ...p.clips.map((c) => (existing.some((e) => e.id === c.id) ? { ...c, takeGroup: group, muted: true } : c)),
+        clip,
+      ],
+    }));
     store().select(clip.id, info.trackId);
     useUi.setState({ lastTake: clip.id });
     await store().flush();
@@ -155,6 +208,20 @@ async function finishRecording() {
   } finally {
     useUi.setState({ recording: null, busy: null });
   }
+}
+
+/** Elige cuál toma del grupo suena (las demás quedan guardadas). */
+export function chooseTake(clipId: string) {
+  const p = store().project;
+  const clip = p?.clips.find((c) => c.id === clipId);
+  if (!p || !clip?.takeGroup) return;
+  store().commit((q) => ({
+    ...q,
+    clips: q.clips.map((c) => (c.takeGroup === clip.takeGroup ? { ...c, muted: c.id !== clipId } : c)),
+  }));
+  store().select(clipId, clip.trackId);
+  useUi.setState({ lastTake: clipId });
+  store().notify(`${clip.name} es la toma que suena.`);
 }
 
 /** Escuchar o repetir la última toma. */
@@ -167,10 +234,9 @@ export async function retake() {
   const c = store().project?.clips.find((x) => x.id === useUi.getState().lastTake);
   if (!c) return;
   await stop();
-  store().commit((p) => ({ ...p, clips: p.clips.filter((x) => x.id !== c.id) }));
   store().select(null, c.trackId);
   engine.seek(c.startBeat);
-  await toggleRecord();
+  await toggleRecord(); // la toma anterior queda en el grupo, no se borra
 }
 
 export async function importFiles(files: Iterable<File>, trackId?: string, atBeat?: number) {
@@ -296,15 +362,18 @@ export function addInstrument(kind: "drum" | "synth") {
   openEditor(track.id, clip.id);
 }
 
-const noteClipFor = (trackId: string, startBeat: number, patternId?: string): NoteClip => ({
-  id: uid(),
-  trackId,
-  name: patternId ? "Patrón" : "MIDI",
-  startBeat,
-  length: patternId ? PATTERN_BEATS : 8,
-  offset: 0,
-  ...(patternId ? { patternId } : { notes: [] }),
-});
+const noteClipFor = (trackId: string, startBeat: number, patternId?: string): NoteClip => {
+  const pattern = patternId ? store().project?.patterns.find((x) => x.id === patternId) : undefined;
+  return {
+    id: uid(),
+    trackId,
+    name: patternId ? "Patrón" : "MIDI",
+    startBeat,
+    length: pattern ? patternBeats(pattern) : patternId ? 4 : 8,
+    offset: 0,
+    ...(patternId ? { patternId } : { notes: [] }),
+  };
+};
 
 /** Añade un clip MIDI o del patrón abierto. Sin `atBeat`, después del último clip de la pista. */
 export function addNoteClip(trackId: string, atBeat?: number) {
@@ -398,6 +467,29 @@ export async function exportMix(format: "wav" | "mp3") {
 
 export const exportWav = () => exportMix("wav");
 export const exportMp3 = () => exportMix("mp3");
+
+/** Comparte el MP3 con la hoja del sistema; sin Web Share, descarga. */
+export async function shareMix() {
+  const p = store().project;
+  if (!p || useUi.getState().busy) return;
+  useUi.setState({ busy: "Preparando MP3 para compartir…" });
+  try {
+    const { channels, sampleRate } = await renderMix(p, (id) => engine.getBuffer(id));
+    const blob = await encodeMp3(channels, sampleRate, 192);
+    const file = new File([blob], `${fileBase(p.name)}.mp3`, { type: "audio/mpeg" });
+    if (navigator.canShare?.({ files: [file] })) {
+      await navigator.share({ files: [file], title: p.name });
+      store().notify("MP3 compartido.");
+    } else {
+      download(blob, file.name);
+      store().notify("Este navegador no comparte archivos: MP3 descargado.");
+    }
+  } catch (e) {
+    if ((e as Error).name !== "AbortError") store().notify(`No se pudo compartir: ${(e as Error).message}`, true);
+  } finally {
+    useUi.setState({ busy: null });
+  }
+}
 
 /** Arma el respaldo .eazylab de un proyecto (proyecto + audios). */
 export async function makeProjectBackup(target?: Project): Promise<BackupFile> {

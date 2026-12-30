@@ -32,6 +32,10 @@ const SECTIONS: [string, Param[]][] = [
     ["resonance", "Resonancia", 0, 20, 0.1, (v) => v.toFixed(1)],
     ["volume", "Volumen", 0, 1, 0.01, pct],
   ]],
+  ["808 y carácter", [
+    ["drive", "Drive", 0, 1, 0.01, pct],
+    ["glide", "Glide", 0, 0.5, 0.01, secs],
+  ]],
   ["Vibrato", [
     ["vibratoRate", "Velocidad", 0.5, 10, 0.1, (v) => `${v.toFixed(1)}Hz`],
     ["vibratoDepth", "Profundidad", 0, 50, 1, (v) => `${v}¢`],
@@ -83,6 +87,10 @@ export default function Synthesizer({ track }: { track: Track }) {
             </select>
           </label>
         ))}
+        <Button active={!!s.mono} aria-pressed={!!s.mono} title="Monofónico: una nota corta a la anterior (808 sin lodo de graves)"
+          onClick={() => commit(set({ mono: !s.mono }))}>
+          Mono (808)
+        </Button>
         <Button onClick={() => engine.auditionNote(track.id, { pitch: 60 })} title="Escuchar el sonido en C4">
           <Icon name="play" size={13} /> Probar (C4)
         </Button>
@@ -100,8 +108,8 @@ export default function Synthesizer({ track }: { track: Track }) {
                   max={max}
                   step={step}
                   color={track.color}
-                  value={(s[k] as number) ?? (defaults[k] as number)}
-                  defaultValue={defaults[k] as number}
+                  value={(s[k] as number) ?? (defaults[k] as number) ?? 0}
+                  defaultValue={(defaults[k] as number) ?? 0}
                   format={format}
                   onValue={(v) => update(set({ [k]: v, preset: undefined }))}
                 />

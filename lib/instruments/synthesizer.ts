@@ -10,6 +10,12 @@ export function envelopeLevel(s: Pick<SynthSettings, "attack" | "decay" | "susta
   return s.sustain;
 }
 
+export interface NoteVoice {
+  sources: AudioScheduledSourceNode[];
+  /** Corta la nota en `when` con un fundido corto (mono 808 / choke). */
+  cut(when: number): void;
+}
+
 export function playNote(
   ctx: BaseAudioContext,
   out: AudioNode,
@@ -18,7 +24,21 @@ export function playNote(
   velocity: number,
   at: number,
   duration: number,
+  previousPitch?: number,
 ): AudioScheduledSourceNode[] {
+  return playNoteVoice(ctx, out, s, pitch, velocity, at, duration, previousPitch).sources;
+}
+
+export function playNoteVoice(
+  ctx: BaseAudioContext,
+  out: AudioNode,
+  s: SynthSettings,
+  pitch: number,
+  velocity: number,
+  at: number,
+  duration: number,
+  previousPitch?: number,
+): NoteVoice {
   const attack = Math.max(0.002, s.attack);
   const decay = Math.max(0.002, s.decay);
   const release = Math.max(0.005, s.release);
@@ -42,7 +62,26 @@ export function playNote(
   filter.type = "lowpass";
   filter.frequency.value = s.cutoff;
   filter.Q.value = s.resonance;
-  filter.connect(amp);
+  // Drive: saturación suave que crea armónicos audibles en bocina de celular.
+  const drive = Math.max(0, Math.min(1, s.drive ?? 0));
+  if (drive > 0.01) {
+    const shaper = ctx.createWaveShaper();
+    const k = 1 + drive * 18;
+    const curve = new Float32Array(512);
+    for (let i = 0; i < curve.length; i++) {
+      const x = (i / (curve.length - 1)) * 2 - 1;
+      curve[i] = Math.tanh(k * x) / Math.tanh(k);
+    }
+    shaper.curve = curve;
+    shaper.oversample = "2x";
+    const makeup = ctx.createGain();
+    makeup.gain.value = 1 - drive * 0.25;
+    filter.connect(shaper);
+    shaper.connect(makeup);
+    makeup.connect(amp);
+  } else {
+    filter.connect(amp);
+  }
   amp.connect(out);
 
   const unison = Math.max(1, Math.min(5, Math.round(s.unison ?? 1)));
@@ -58,7 +97,14 @@ export function playNote(
     for (let v = 0; v < count; v++) {
       const osc = ctx.createOscillator();
       osc.type = wave;
-      osc.frequency.value = midiToHz(pitch + octave * 12);
+      const targetHz = midiToHz(pitch + octave * 12);
+      const glide = Math.max(0, Math.min(0.5, s.glide ?? 0));
+      if (glide > 0.005 && previousPitch !== undefined && previousPitch !== pitch) {
+        osc.frequency.setValueAtTime(midiToHz(previousPitch + octave * 12), at);
+        osc.frequency.exponentialRampToValueAtTime(targetHz, at + glide);
+      } else {
+        osc.frequency.value = targetHz;
+      }
       const spread = count > 1 ? (v - (count - 1) / 2) * 14 : 0;
       osc.detune.value = cents + spread;
       const mix = ctx.createGain();
@@ -90,5 +136,18 @@ export function playNote(
     lfo.stop(off + release + 0.01);
     voices.push(lfo);
   }
-  return voices;
+  return {
+    sources: voices,
+    cut(when: number) {
+      const t = Math.max(when, ctx.currentTime);
+      try {
+        g.cancelScheduledValues(t);
+        g.setValueAtTime(Math.max(0.0001, g.value), t);
+        g.exponentialRampToValueAtTime(0.0001, t + 0.03);
+        for (const osc of oscs) osc.stop(t + 0.05);
+      } catch {
+        /* ya detenida */
+      }
+    },
+  };
 }

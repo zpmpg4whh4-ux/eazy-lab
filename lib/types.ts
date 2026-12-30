@@ -1,4 +1,4 @@
-export const SCHEMA_VERSION = 3;
+export const SCHEMA_VERSION = 4;
 
 export type TrackKind = "audio" | "drum" | "synth";
 
@@ -19,7 +19,36 @@ export const PATTERN_BEATS = STEPS / 4;
 export interface Pattern {
   id: string;
   name: string;
+  /** Pasos por sonido: 16 por compás (bars compases). */
   steps: Record<DrumSound, boolean[]>;
+  /** Compases del patrón: 1, 2 o 4 (sin valor = 1, proyectos viejos). */
+  bars?: 1 | 2 | 4;
+  /** Swing 0..0.6: retrasa las semicorcheas impares esa fracción de paso. */
+  swing?: number;
+  /** Velocity 0..1 por paso y sonido (sin valor = 1). */
+  velocity?: Partial<Record<DrumSound, number[]>>;
+  /** Rolls por paso: 1 = golpe normal, 2/3/4 = subdivisiones (3 = tresillo). */
+  rolls?: Partial<Record<DrumSound, number[]>>;
+}
+
+export const patternBars = (p: Pattern): 1 | 2 | 4 => (p.bars === 2 || p.bars === 4 ? p.bars : 1);
+export const patternStepCount = (p: Pattern) => patternBars(p) * STEPS;
+export const patternBeats = (p: Pattern) => patternBars(p) * PATTERN_BEATS;
+
+/** Cambia los compases de un patrón conservando lo ya escrito (repite al crecer). */
+export function resizePattern(p: Pattern, bars: 1 | 2 | 4): Pattern {
+  const from = patternStepCount(p);
+  const to = bars * STEPS;
+  const fit = <T,>(arr: T[] | undefined, fill: T): T[] =>
+    Array.from({ length: to }, (_, i) => arr?.[i % Math.max(1, from)] ?? fill);
+  const steps = Object.fromEntries(DRUM_SOUNDS.map(({ id }) => [id, fit(p.steps[id], false)])) as Pattern["steps"];
+  const velocity = p.velocity
+    ? (Object.fromEntries(Object.entries(p.velocity).map(([k, v]) => [k, fit(v, 1)])) as Pattern["velocity"])
+    : undefined;
+  const rolls = p.rolls
+    ? (Object.fromEntries(Object.entries(p.rolls).map(([k, v]) => [k, fit(v, 1)])) as Pattern["rolls"])
+    : undefined;
+  return { ...p, bars, steps, velocity, rolls };
 }
 
 export interface KitPad {
@@ -53,6 +82,12 @@ export interface SynthSettings {
   sub?: number;
   /** Nombre del preset del banco aplicado (informativo). */
   preset?: string;
+  /** Saturación 0..1 (808 que se oye en bocina de celular). */
+  drive?: number;
+  /** Glide en segundos entre notas (808 que se desliza). */
+  glide?: number;
+  /** Monofónico: una nota corta a la anterior (808 sin lodo de graves). */
+  mono?: boolean;
 }
 
 export interface Note {
@@ -83,7 +118,12 @@ export interface Effects {
   distortion: { on: boolean; amount: number };
   eq: { on: boolean; low: number; mid: number; high: number }; // dB
   compressor: { on: boolean; threshold: number; ratio: number; attack: number; release: number };
-  delay: { on: boolean; time: number; feedback: number; mix: number };
+  /** Puerta de ruido: threshold en dB (-60..0). */
+  gate: { on: boolean; threshold: number };
+  /** De-esser: amount 0..1 reduce las eses (5-9 kHz) cuando pegan fuerte. */
+  deesser: { on: boolean; amount: number };
+  /** division en beats (1 = 1/4, 0.5 = 1/8, 0.75 = 1/8 con puntillo); time es legado. */
+  delay: { on: boolean; time: number; division?: number; feedback: number; mix: number };
   reverb: { on: boolean; decay: number; mix: number };
 }
 export type EffectName = keyof Effects;
@@ -119,6 +159,10 @@ export interface Clip {
   /** Fundidos de entrada/salida en segundos (0 = sin fundido). */
   fadeIn?: number;
   fadeOut?: number;
+  /** Toma descartada de un grupo de tomas: no suena ni se exporta. */
+  muted?: boolean;
+  /** Grupo de tomas grabadas en el mismo punto (elegir la mejor). */
+  takeGroup?: string;
 }
 
 export interface Project {
@@ -130,6 +174,10 @@ export interface Project {
   bpm: number;
   key: string;
   masterVolume: number;
+  /** Limitador «Pegada EAZY» en el master (sin valor = activado). */
+  masterLimiter?: boolean;
+  /** Sidechain kick → 808 (sin valor = activado en plantillas nuevas). */
+  sidechain?: boolean;
   loop: { on: boolean; startBeat: number; endBeat: number };
   tracks: Track[];
   clips: Clip[];
@@ -159,7 +207,9 @@ export const defaultEffects = (): Effects => ({
   distortion: { on: false, amount: 0.3 },
   eq: { on: false, low: 0, mid: 0, high: 0 },
   compressor: { on: false, threshold: -18, ratio: 4, attack: 0.01, release: 0.2 },
-  delay: { on: false, time: 0.3, feedback: 0.35, mix: 0.3 },
+  gate: { on: false, threshold: -42 },
+  deesser: { on: false, amount: 0.5 },
+  delay: { on: false, time: 0.375, division: 0.75, feedback: 0.35, mix: 0.3 },
   reverb: { on: false, decay: 2, mix: 0.25 },
 });
 
@@ -183,7 +233,9 @@ export const newProject = (name = "Proyecto sin título"): Project => ({
   updatedAt: Date.now(),
   bpm: 120,
   key: "C menor",
-  masterVolume: 0.9,
+  masterVolume: 0.85,
+  masterLimiter: true,
+  sidechain: true,
   loop: { on: false, startBeat: 0, endBeat: 16 },
   tracks: [newTrack(0)],
   clips: [],
@@ -192,7 +244,7 @@ export const newProject = (name = "Proyecto sin título"): Project => ({
 });
 
 export const emptySteps = () => Object.fromEntries(DRUM_SOUNDS.map((s) => [s.id, Array(STEPS).fill(false)])) as Pattern["steps"];
-export const newPattern = (index: number): Pattern => ({ id: uid(), name: `Patrón ${index + 1}`, steps: emptySteps() });
+export const newPattern = (index: number): Pattern => ({ id: uid(), name: `Patrón ${index + 1}`, steps: emptySteps(), bars: 1, swing: 0 });
 export const defaultKit = () => Object.fromEntries(DRUM_SOUNDS.map((s) => [s.id, { volume: 0.8, mute: false }])) as Kit;
 export const defaultSynth = (): SynthSettings => ({
   wave1: "sawtooth",
@@ -217,11 +269,31 @@ export const defaultSynth = (): SynthSettings => ({
 export const migrate = (p: Project): Project => ({
   ...p,
   schema: SCHEMA_VERSION,
+  masterLimiter: p.masterLimiter ?? true,
+  sidechain: p.sidechain ?? false,
   noteClips: p.noteClips ?? [],
-  patterns: p.patterns ?? [],
+  patterns: (p.patterns ?? []).map((pattern) => {
+    const bars = patternBars(pattern);
+    const count = bars * STEPS;
+    const fit = <T,>(arr: T[] | undefined, fill: T): T[] =>
+      Array.from({ length: count }, (_, i) => arr?.[i] ?? fill);
+    return {
+      ...pattern,
+      bars,
+      swing: Math.max(0, Math.min(0.6, pattern.swing ?? 0)),
+      steps: Object.fromEntries(DRUM_SOUNDS.map(({ id }) => [id, fit(pattern.steps?.[id], false)])) as Pattern["steps"],
+    };
+  }),
   // v0.4: autotune en la cadena FX y fades en clips; los proyectos viejos
   // no los traen y se rellenan con los valores por defecto.
-  tracks: (p.tracks ?? []).map((t) => ({ ...t, fx: { ...defaultEffects(), ...t.fx }, synth: t.synth ? { ...defaultSynth(), ...t.synth } : t.synth })),
+  tracks: (p.tracks ?? []).map((t) => {
+    const defaults = defaultEffects();
+    const fx = { ...defaults, ...t.fx } as Effects;
+    for (const name of Object.keys(defaults) as (keyof Effects)[]) {
+      fx[name] = { ...defaults[name], ...(t.fx?.[name] ?? {}) } as never;
+    }
+    return { ...t, fx, synth: t.synth ? { ...defaultSynth(), ...t.synth } : t.synth };
+  }),
   clips: (p.clips ?? []).map((c) => ({ fadeIn: 0, fadeOut: 0, ...c })),
 });
 
