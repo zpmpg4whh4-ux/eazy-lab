@@ -22,6 +22,10 @@ export const EFFECT_UI: Record<EffectName, { label: string; params: [key: string
   reverb: { label: "Reverb", params: [["decay", "Cola (s)", 0.2, 6, 0.1], ["mix", "Mezcla", 0, 1, 0.01]] },
 };
 
+/** Muestra un valor FX con los decimales de su paso (el delay calculado por BPM no sale como 0.473684210…). */
+export const formatFxValue = (value: number, step: number): string =>
+  value.toFixed(String(step).split(".")[1]?.length ?? 0);
+
 const set = (p: AudioParam, v: number, ctx: BaseAudioContext) => {
   // En render offline (aún no iniciado) se fija el valor; en vivo se suaviza para evitar clics.
   if (ctx instanceof AudioContext) p.setTargetAtTime(v, ctx.currentTime, 0.015);

@@ -1,38 +1,41 @@
 @import "tailwindcss";
 
+/* EAZY LAB v0.5 — rediseño pro: neón rosa fino sobre negro.
+   El brillo se reserva para lo que importa (play, grabando, activo, medidores);
+   el resto es sobrio, como una consola de estudio. */
 @theme {
-  --color-ink: #0a0a0a;
-  --color-panel: #170a15;
-  --color-line: #3d1a36;
-  --color-mute: #c4a6bf;
-  --color-violet: #d900c9;
+  --color-ink: #0b090c;
+  --color-panel: #161118;
+  --color-panel2: #1e1620;
+  --color-line: #2e2130;
+  --color-mute: #b7a3b4;
+  --color-violet: #c400b8;
   --color-violet-soft: #ff7df0;
   --color-neon: #ff2ee6;
   --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, monospace;
 }
 
 :root {
   color-scheme: dark;
-  --head: 9rem;
+  --head: 9.5rem;
 }
 @media (min-width: 640px) {
   :root {
-    --head: 13rem;
+    --head: 13.5rem;
   }
 }
 
 body {
   background:
-    radial-gradient(60rem 30rem at 50% -10%, rgba(255, 0, 229, 0.14), transparent 60%),
-    #050505;
-  color: #f4f2f8;
+    radial-gradient(70rem 26rem at 50% -12%, rgba(255, 0, 229, 0.09), transparent 60%),
+    #060406;
+  color: #f5f1f6;
   overscroll-behavior: none;
-}
-input[type="range"] {
-  accent-color: #ff2ee6;
-  min-width: 0;
+  -webkit-tap-highlight-color: transparent;
 }
 
+/* ---------- Controles base ---------- */
 @layer components {
   .btn {
     display: inline-flex;
@@ -42,56 +45,238 @@ input[type="range"] {
     gap: 0.35rem;
     min-height: 2.25rem;
     min-width: 2.25rem;
-    padding: 0 0.6rem;
-    border-radius: 0.5rem;
-    background: #251024;
-    border: 1px solid #3d1a36;
+    padding: 0 0.65rem;
+    border-radius: 0.55rem;
+    background: linear-gradient(180deg, #261b29, #1a121e);
+    border: 1px solid #38273c;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
     font-size: 0.8rem;
+    font-weight: 550;
+    letter-spacing: 0.01em;
     cursor: pointer;
-    transition: background 0.15s;
+    transition: background 0.15s, border-color 0.15s, transform 0.05s;
+    user-select: none;
   }
   .btn:hover:not(:disabled) {
-    background: #3a1733;
+    background: linear-gradient(180deg, #322238, #221627);
+    border-color: #4a3350;
+  }
+  .btn:active:not(:disabled) {
+    transform: translateY(1px);
   }
   .btn:disabled {
     opacity: 0.35;
     cursor: default;
   }
   .btn-active {
-    background: linear-gradient(135deg, #ff2ee6, #b800a8) !important;
+    background: linear-gradient(160deg, #ff2ee6, #b800a8) !important;
     border-color: #ff7df0;
-    box-shadow: 0 0 12px rgba(255, 46, 230, 0.55);
+    box-shadow: 0 0 14px rgba(255, 46, 230, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.35);
     color: white;
   }
   .btn.mini {
-    min-height: 1.5rem;
-    min-width: 1.75rem;
-    padding: 0 0.3rem;
+    min-height: 1.55rem;
+    min-width: 1.8rem;
+    padding: 0 0.35rem;
+    border-radius: 0.4rem;
     font-size: 0.7rem;
+    font-weight: 650;
+  }
+  /* Mute ámbar, solo verde: convención de consola. */
+  .btn-ms-mute {
+    background: linear-gradient(160deg, #f59e0b, #b45309) !important;
+    border-color: #fbbf24;
+    box-shadow: 0 0 10px rgba(245, 158, 11, 0.45);
+    color: #1a1002;
+  }
+  .btn-ms-solo {
+    background: linear-gradient(160deg, #34d399, #059669) !important;
+    border-color: #6ee7b7;
+    box-shadow: 0 0 10px rgba(52, 211, 153, 0.45);
+    color: #02150d;
   }
   .field {
     min-height: 2.25rem;
-    border-radius: 0.5rem;
-    border: 1px solid #3d1a36;
-    background: #0d050c;
-    padding: 0 0.5rem;
+    border-radius: 0.55rem;
+    border: 1px solid #38273c;
+    background: #0d090f;
+    padding: 0 0.55rem;
     font-size: 0.85rem;
+    transition: border-color 0.15s;
+  }
+  .field:focus {
+    border-color: #c400b8;
+    outline: none;
   }
   .sep {
     width: 1px;
-    height: 1.5rem;
+    height: 1.6rem;
     flex-shrink: 0;
-    background: #3d1a36;
+    background: linear-gradient(180deg, transparent, #43304a, transparent);
   }
+
+  /* Pantalla LED del transporte: compás · tiempo · BPM · tonalidad. */
+  .led {
+    background: linear-gradient(180deg, #050305, #0d060e);
+    border: 1px solid #38273c;
+    border-radius: 0.65rem;
+    box-shadow: inset 0 2px 10px rgba(0, 0, 0, 0.9), inset 0 0 18px rgba(255, 46, 230, 0.07);
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+  }
+  .led-main {
+    color: #ffd7fa;
+    text-shadow: 0 0 9px rgba(255, 46, 230, 0.75);
+    letter-spacing: 0.06em;
+  }
+  .led-label {
+    color: #8d7389;
+    font-size: 0.58rem;
+    font-weight: 700;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+  }
+
+  /* Carril del timeline: compás marcado, beat tenue, fondo casi negro. */
   .lane {
-    background-image: linear-gradient(to right, #3d1a36 1px, transparent 1px), linear-gradient(to right, #1d0d1a 1px, transparent 1px);
+    background-color: #0a070b;
+    background-image:
+      linear-gradient(to right, rgba(255, 125, 240, 0.16) 1px, transparent 1px),
+      linear-gradient(to right, rgba(255, 255, 255, 0.045) 1px, transparent 1px);
   }
+
+  /* Fader vertical de consola. */
   .fader {
     writing-mode: vertical-lr;
     direction: rtl;
-    height: 6rem;
-    width: 1.5rem;
+    height: 7.5rem;
+    width: 1.6rem;
   }
+
+  .card {
+    border: 1px solid #2e2130;
+    border-radius: 0.8rem;
+    background: linear-gradient(180deg, #1b131f, #130d16);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+  }
+
+  /* Perilla (knob) de FX/synth. */
+  .knob {
+    touch-action: none;
+    cursor: ns-resize;
+    border-radius: 9999px;
+    outline-offset: 3px;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  .knob:focus-visible {
+    outline: 2px solid #ff7df0;
+  }
+
+  .anim-panel {
+    animation: panel-in 0.22s cubic-bezier(0.2, 0.9, 0.25, 1);
+  }
+  .anim-modal {
+    animation: modal-in 0.2s cubic-bezier(0.2, 0.9, 0.25, 1);
+  }
+  .anim-fade {
+    animation: fade-in 0.18s ease-out;
+  }
+  .safe-b {
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+}
+
+@keyframes panel-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes modal-in {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes rec-blink {
+  0%,
+  100% {
+    box-shadow: 0 0 16px rgba(239, 68, 68, 0.75);
+  }
+  50% {
+    box-shadow: 0 0 4px rgba(239, 68, 68, 0.35);
+  }
+}
+.rec-on {
+  animation: rec-blink 1.1s ease-in-out infinite;
+}
+
+/* ---------- Sliders (los que quedan: volumen, zoom, ganancia) ---------- */
+input[type="range"] {
+  accent-color: #ff2ee6;
+  min-width: 0;
+  height: 1.4rem;
+  background: transparent;
+  cursor: pointer;
+}
+input[type="range"]::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, #7a1a6e, #3a223e);
+}
+input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 15px;
+  height: 15px;
+  margin-top: -5.5px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #fff, #ff7df0 45%, #c400b8);
+  border: 1px solid #5c1454;
+  box-shadow: 0 1px 5px rgba(0, 0, 0, 0.6);
+}
+input[type="range"].fader::-webkit-slider-runnable-track {
+  width: 4px;
+  height: auto;
+  background: linear-gradient(180deg, #3a223e, #7a1a6e);
+}
+input[type="range"].fader::-webkit-slider-thumb {
+  width: 26px;
+  height: 15px;
+  margin-top: 0;
+  border-radius: 4px;
+  background: linear-gradient(180deg, #4a3350, #241627 48%, #ff2ee6 50%, #241627 52%, #171017);
+  border: 1px solid #0a060c;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.7);
+}
+input[type="range"]::-moz-range-track {
+  height: 4px;
+  border-radius: 2px;
+  background: #3a223e;
+}
+input[type="range"]::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #ff7df0;
+  border: 1px solid #5c1454;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -110,5 +295,18 @@ input[type="range"] {
   outline-offset: 1px;
 }
 * {
-  scrollbar-color: #7a1a6e #0d050c;
+  scrollbar-width: thin;
+  scrollbar-color: #5c2a55 #0d090f;
+}
+*::-webkit-scrollbar {
+  width: 9px;
+  height: 9px;
+}
+*::-webkit-scrollbar-thumb {
+  background: #452242;
+  border-radius: 5px;
+  border: 2px solid #0d090f;
+}
+*::-webkit-scrollbar-track {
+  background: transparent;
 }

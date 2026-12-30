@@ -2,7 +2,7 @@
 
 <img src="https://zpmpg4whh4-ux.github.io/eazy-lab/icons/icon-192.png" alt="Logo de EAZY LAB" width="160">
 
-Estación de trabajo de audio digital (PWA) de **Eazy Money Records**. Versión 0.4: fundación, DAW básico, producción y creación de beats, plantillas y presets de trap/reguetón, autotune, sampler, respaldo de proyectos y exportación MP3.
+Estación de trabajo de audio digital (PWA) de **Eazy Money Records**. Versión 0.5: fundación, DAW básico, producción y creación de beats, plantillas y presets de trap/reguetón, autotune, sampler, respaldo de proyectos, exportación MP3 y rediseño visual profesional.
 
 **En vivo (gratis, GitHub Pages):** https://zpmpg4whh4-ux.github.io/eazy-lab/
 
@@ -52,6 +52,18 @@ Pensado para producir trap y reguetón sin salir de EAZY LAB. Todo es sintetizad
 
 - **Plantillas de proyecto** (botón de proyectos → «Plantillas trap / reguetón»): `+ Reguetón` (dembow clásico, 95 BPM, F menor), `+ Trap` (half-time, 140 BPM, C# menor) y `+ Trap latino` (híbrido dembow + hats de trap, 98 BPM, D menor). Cada una crea un loop de 4 compases listo para sonar con cuatro pistas: **Batería** con el patrón en el timeline, **808 / Bajo** (senoidal grave con decay largo y filtro bajo, notas sobre la raíz siguiendo al kick), **Melodía** menor sencilla con delay y reverb, y **Voz** vacía para grabar encima. Todo editable: cambia el patrón, las notas o el BPM como en cualquier proyecto.
 - **Presets de batería** (en la drum machine, selector «Preset trap/reguetón», también visible si aún no hay patrón): *Dembow clásico* 95 BPM (kick en 1, 5, 9, 13; snare sincopado en 4, 7, 12, 15; hats en corcheas), *Dembow perreo* 92 BPM (clap en vez de snare, hats en semicorcheas, rim y open hat de adorno), *Trap* 140 BPM (snare/clap solo en el paso 9, kick en 1, 8, 11, redoble de hats al final del compás) y *Trap latino* 98 BPM. Al elegir uno se añade como patrón nuevo y el BPM del proyecto se ajusta al del preset; después puedes editarlo paso a paso o colocarlo con `+ Al timeline`.
+
+## Rediseño pro (0.5)
+
+Interfaz de DAW profesional con la identidad neón rosa sobre negro, sin cambios de formato: los proyectos anteriores se abren igual.
+
+- **Transporte**: play/stop/grabar grandes y centrados, pantalla LED con compás.tiempo.semicorchea, reloj, BPM y tonalidad; loop y metrónomo con estado evidente.
+- **Mixer como consola**: canales verticales con fader y escala en dB, medidor con retención de pico, paneo en perilla, mute ámbar / solo verde y master distinguido.
+- **Perillas (knobs)** en efectos y sintetizador: arrastre vertical (Shift = precisión), flechas del teclado, doble clic para restablecer y valor siempre visible.
+- **Cabeceras de pista** con icono por tipo (batería, 808/bajo, melodía, voz, audio), franja de color y medidor mini.
+- **Regla de compases** con números, zona de loop pintada y **minimapa** del proyecto (clips, ventana visible y cabezal; tocar para moverte).
+- **Móvil**: barra inferior tipo app nativa (Proyectos, Mixer, Pista, Ajustes) con área segura del iPhone, animaciones suaves y estados vacíos con guía.
+- Arreglos incluidos: el «Tiempo» del Delay ya se muestra redondeado (0.47) y al cambiar de proyecto se liberan los buffers de audio del anterior.
 
 ## Voz, sampler y respaldo (0.4)
 

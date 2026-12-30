@@ -21,6 +21,17 @@ function computePeaks(buffer: AudioBuffer) {
 // Picos en memoria para dibujar sin consultar la base en cada render.
 export const peaksCache = new Map<string, { peaks: Float32Array; duration: number }>();
 
+/**
+ * Libera de memoria los buffers y picos de los assets que el proyecto abierto
+ * ya no usa. Los archivos siguen en IndexedDB y se vuelven a decodificar si
+ * se reabre ese proyecto; esto solo evita acumular audio en RAM (clave en iPhone).
+ */
+export function releaseUnusedAssets(keepIds: string[]) {
+  const keep = new Set(keepIds);
+  engine.releaseBuffersExcept(keep);
+  for (const id of peaksCache.keys()) if (!keep.has(id)) peaksCache.delete(id);
+}
+
 function register(asset: Asset, buffer: AudioBuffer) {
   engine.setBuffer(asset.id, buffer);
   peaksCache.set(asset.id, { peaks: asset.peaks, duration: asset.duration });

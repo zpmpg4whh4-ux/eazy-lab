@@ -29,17 +29,18 @@ export default function TopBar({ onProjects, onSettings }: { onProjects: () => v
   const commit = useStore((s) => s.commit);
   const busy = useUi((s) => s.busy);
   return (
-    <header className="flex flex-wrap items-center gap-2 border-b border-line bg-panel px-3 py-2">
+    <header className="flex flex-wrap items-center gap-2 border-b border-line bg-[linear-gradient(180deg,#1c1320,#140d17)] px-3 py-2">
       <div className="flex items-center gap-2 font-black tracking-widest">
         {/* Logo oficial de EAZY LAB */}
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
           src={`${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/icons/icon-192.png`}
           alt="Logo de EAZY LAB"
-          className="h-9 w-9 rounded-lg"
+          className="h-10 w-10 rounded-xl shadow-[0_0_16px_rgba(255,46,230,0.35)] ring-1 ring-violet/50"
         />
-        <span>
-          EAZY<span className="text-neon"> LAB</span>
+        <span className="leading-none">
+          EAZY<span className="text-neon drop-shadow-[0_0_8px_rgba(255,46,230,0.8)]"> LAB</span>
+          <span className="mt-0.5 hidden text-[8px] font-bold tracking-[0.28em] text-mute min-[420px]:block">EAZY MONEY RECORDS</span>
         </span>
       </div>
       <Field
@@ -49,10 +50,11 @@ export default function TopBar({ onProjects, onSettings }: { onProjects: () => v
         maxLength={80}
         onCommit={(v) => v.trim() && v.trim() !== project.name && commit((p) => ({ ...p, name: v.trim() }))}
       />
-      <span data-testid="save-status" className={`text-xs ${status === "error" ? "text-red-400" : "text-mute"}`}>
-        {status === "saved" ? "Guardado" : status === "saving" ? "Guardando…" : "Error al guardar"}
+      <span data-testid="save-status" className={`flex items-center gap-1.5 text-xs ${status === "error" ? "text-red-400" : "text-mute"}`}>
+        <span aria-hidden className={`h-2 w-2 rounded-full ${status === "saved" ? "bg-emerald-400 shadow-[0_0_6px_rgba(52,211,153,0.9)]" : status === "saving" ? "animate-pulse bg-amber-400" : "bg-red-500"}`} />
+        <span className="hidden min-[420px]:inline">{status === "saved" ? "Guardado" : status === "saving" ? "Guardando…" : "Error al guardar"}</span>
       </span>
-      <div className="ml-auto flex items-center gap-2">
+      <div className="ml-auto flex items-center gap-1.5 sm:gap-2">
         <label className="flex items-center gap-1 text-xs text-mute">
           BPM
           <Field
@@ -66,21 +68,21 @@ export default function TopBar({ onProjects, onSettings }: { onProjects: () => v
             }}
           />
         </label>
-        <select aria-label="Tonalidad" className="field" value={project.key} onChange={(e) => commit((p) => ({ ...p, key: e.target.value }))}>
+        <select aria-label="Tonalidad" className="field max-w-28" value={project.key} onChange={(e) => commit((p) => ({ ...p, key: e.target.value }))}>
           {KEYS.map((k) => (
             <option key={k}>{k}</option>
           ))}
         </select>
-        <Button onClick={onProjects} aria-label="Proyectos" title="Proyectos">
+        <Button className="hidden sm:inline-flex" onClick={onProjects} aria-label="Proyectos" title="Proyectos">
           <Icon name="folder" />
         </Button>
-        <Button onClick={onSettings} aria-label="Configuración" title="Configuración">
+        <Button className="hidden sm:inline-flex" onClick={onSettings} aria-label="Configuración" title="Configuración">
           <Icon name="settings" />
         </Button>
-        <Button className="!bg-violet text-white" onClick={exportWav} disabled={!!busy} title="Exportar mezcla en WAV">
+        <Button className="!border-violet-soft/60 !bg-[linear-gradient(160deg,#ff2ee6,#b800a8)] font-bold text-white shadow-[0_0_14px_rgba(255,46,230,0.35)]" onClick={exportWav} disabled={!!busy} title="Exportar mezcla en WAV">
           <Icon name="export" /> WAV
         </Button>
-        <Button className="!bg-violet text-white" onClick={exportMp3} disabled={!!busy} title="Exportar mezcla en MP3 (192 kbps)">
+        <Button className="!border-violet-soft/60 !bg-[linear-gradient(160deg,#ff2ee6,#b800a8)] font-bold text-white shadow-[0_0_14px_rgba(255,46,230,0.35)]" onClick={exportMp3} disabled={!!busy} title="Exportar mezcla en MP3 (192 kbps)">
           <Icon name="export" /> MP3
         </Button>
       </div>

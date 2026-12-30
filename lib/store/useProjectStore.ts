@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import { loadAssets } from "../audio/assets";
+import { loadAssets, releaseUnusedAssets } from "../audio/assets";
 import { engine } from "../audio/engine";
 import { db, listProjects, saveProject } from "../db/db";
 import { Clip, migrate, newProject, NoteClip, Project, projectAssetIds, SCHEMA_VERSION, Track } from "../types";
@@ -92,6 +92,7 @@ export const useStore = create<State>((set, get) => {
       if (raw.schema > SCHEMA_VERSION) throw new Error("Proyecto creado con una versión más nueva.");
       const p = migrate(raw);
       const failed = await loadAssets(projectAssetIds(p));
+      releaseUnusedAssets(projectAssetIds(p)); // el historial se reinicia al abrir: nada más los necesita
       engine.stop();
       engine.sync(p);
       localStorage.setItem(LAST, p.id);

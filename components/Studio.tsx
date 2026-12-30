@@ -9,7 +9,7 @@ import Settings from "./Settings";
 import Timeline from "./Timeline";
 import TopBar from "./TopBar";
 import Transport from "./Transport";
-import { Button, Slider } from "./ui";
+import { Button, Icon, Slider } from "./ui";
 
 function onKey(e: KeyboardEvent) {
   const t = e.target as HTMLElement;
@@ -49,8 +49,8 @@ function ClipGain() {
   const patch = (p: Parameters<typeof patchClip>[1]) => useStore.getState().update(patchClip(clip.id, p));
   const maxFade = Math.min(4, clip.duration / 2);
   return (
-    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-line bg-panel px-3 py-1 text-xs text-mute">
-      <span className="max-w-40 truncate font-medium text-white">{clip.name}</span>
+    <div className="anim-fade flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-line bg-[linear-gradient(180deg,#1a121e,#130d16)] px-3 py-1.5 text-xs text-mute">
+      <span className="flex max-w-44 items-center gap-1.5 truncate font-semibold text-white"><Icon name="wave" size={13} />{clip.name}</span>
       <label className="flex items-center gap-2">
         Ganancia
         <Slider aria-label="Ganancia del clip" className="w-28" min={0} max={2} step={0.01} value={clip.gain} onValue={(v) => patch({ gain: v })} />
@@ -117,6 +117,25 @@ export default function Studio() {
           <ClipGain />
           <InstrumentEditor />
           {mixerOpen && <Mixer />}
+          <nav aria-label="Navegación" className="safe-b flex shrink-0 items-stretch justify-around border-t border-line bg-[linear-gradient(180deg,#1a121e,#0f0a12)] px-2 pt-1 sm:hidden">
+            {([
+              ["folder", "Proyectos", () => setPanel("projects"), panel === "projects"],
+              ["mixer", "Mixer", () => a.useUi.setState({ mixerOpen: !mixerOpen, editor: null }), mixerOpen],
+              ["plus", "Pista", () => a.addTrack(), false],
+              ["settings", "Ajustes", () => setPanel("settings"), panel === "settings"],
+            ] as const).map(([icon, label, onClick, active]) => (
+              <button
+                key={label}
+                type="button"
+                aria-pressed={active}
+                onClick={onClick}
+                className={`flex min-w-16 flex-col items-center gap-0.5 rounded-lg px-2 py-1.5 text-[10px] font-semibold ${active ? "text-neon" : "text-mute"}`}
+              >
+                <Icon name={icon} size={20} />
+                {label}
+              </button>
+            ))}
+          </nav>
           {panel === "projects" && <ProjectManager onClose={() => setPanel(null)} />}
           {panel === "settings" && <Settings onClose={() => setPanel(null)} />}
         </>
@@ -126,13 +145,13 @@ export default function Studio() {
           <img
             src={`${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/icons/icon-512.png`}
             alt="Logo de EAZY LAB"
-            className="h-44 w-44 rounded-3xl"
+            className="h-44 w-44 animate-pulse rounded-[2rem] shadow-[0_0_50px_rgba(255,46,230,0.4)] ring-1 ring-violet/50"
           />
-          Cargando EAZY LAB…
+          <span className="font-bold tracking-[0.3em] uppercase">Cargando EAZY LAB…</span>
         </div>
       )}
       {(notice || busy) && (
-        <div role="status" className={`fixed bottom-4 left-1/2 z-[60] w-max max-w-[92vw] -translate-x-1/2 rounded-lg border px-4 py-2 text-sm shadow-xl ${notice?.error ? "border-red-500 bg-red-950" : "border-violet bg-panel"}`}>
+        <div role="status" className={`anim-modal fixed bottom-20 left-1/2 z-[60] w-max max-w-[92vw] -translate-x-1/2 rounded-xl border px-4 py-2.5 text-sm shadow-[0_18px_40px_rgba(0,0,0,0.65)] sm:bottom-4 ${notice?.error ? "border-red-500 bg-red-950" : "border-violet bg-panel"}`}>
           {notice?.text ?? busy}
         </div>
       )}

@@ -5,7 +5,7 @@ import { db, deleteProject, duplicateProject, listProjects, saveProject } from "
 import { useStore } from "@/lib/store/useProjectStore";
 import { createTemplateProject, PROJECT_TEMPLATES } from "@/lib/presets";
 import { newProject, Project } from "@/lib/types";
-import { Button, Modal } from "./ui";
+import { Button, Icon, Modal } from "./ui";
 
 export default function ProjectManager({ onClose }: { onClose: () => void }) {
   const current = useStore((s) => s.project)!;
@@ -66,7 +66,7 @@ export default function ProjectManager({ onClose }: { onClose: () => void }) {
         />
       </div>
       <div className="mb-3">
-        <div className="mb-1 text-xs text-mute">Plantillas trap / reguetón (batería, 808, melodía y voz, en loop)</div>
+        <div className="mb-1.5 flex items-center gap-1.5 text-[11px] font-bold tracking-[0.16em] text-mute uppercase"><Icon name="music" size={13} /> Plantillas trap / reguetón</div><p className="mb-2 text-xs text-mute">Batería, 808, melodía y voz listos en loop.</p>
         <div className="flex flex-wrap gap-1">
           {PROJECT_TEMPLATES.map((t) => (
             <Button
@@ -88,8 +88,8 @@ export default function ProjectManager({ onClose }: { onClose: () => void }) {
       </div>
       <ul className="space-y-2">
         {items.map((p) => (
-          <li key={p.id} data-testid="project-row" className={`rounded-lg border p-2 ${p.id === current.id ? "border-violet" : "border-line"}`}>
-            <div className="truncate font-medium">{p.name}</div>
+          <li key={p.id} data-testid="project-row" className={`card p-3 ${p.id === current.id ? "!border-violet shadow-[0_0_16px_rgba(255,46,230,0.22)]" : ""}`}>
+            <div className="flex items-center gap-2"><span className="truncate font-semibold">{p.name}</span>{p.id === current.id && <span className="shrink-0 rounded-full bg-violet/20 px-2 py-0.5 text-[10px] font-bold tracking-wider text-violet-soft uppercase">Actual</span>}</div>
             <div className="mb-2 text-xs text-mute">
               {new Date(p.updatedAt).toLocaleString("es")} · {p.bpm} BPM · {p.tracks.length} pistas
             </div>

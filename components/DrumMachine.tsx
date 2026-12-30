@@ -69,9 +69,10 @@ export default function DrumMachine({ track }: { track: Track }) {
 
   if (!pattern) {
     return (
-      <div className="flex flex-wrap items-center gap-2 p-3">
+      <div className="anim-fade m-auto flex max-w-md flex-col items-center gap-3 p-6 text-center"><p className="font-semibold">Esta pista no tiene patrón</p><p className="text-sm text-mute">Crea uno vacío o parte de un preset dembow/trap.</p><div className="flex flex-wrap justify-center gap-2">
         <Button onClick={() => addPattern(newPattern(0))}>+ Crear patrón</Button>
         {presetSelect}
+        </div>
       </div>
     );
   }
@@ -179,7 +180,7 @@ export default function DrumMachine({ track }: { track: Track }) {
                   aria-label={`${name} paso ${i + 1}`}
                   aria-pressed={pattern.steps[id][i]}
                   onClick={() => commit(editPattern((p) => ({ ...p, steps: { ...p.steps, [id]: p.steps[id].map((v, j) => (j === i ? !v : v)) } })))}
-                  className={`h-9 rounded sm:h-8 sm:w-8 ${i % 4 === 0 ? "sm:ml-1" : ""} ${pattern.steps[id][i] ? "bg-violet shadow-[0_0_10px_rgba(255,46,230,0.7)]" : "bg-[#2a1226]"} ${step === i ? "ring-2 ring-violet-soft" : ""}`}
+                  className={`h-9 rounded-md border transition sm:h-8 sm:w-8 ${i % 4 === 0 ? "sm:ml-1.5" : ""} ${pattern.steps[id][i] ? "border-violet-soft bg-[linear-gradient(160deg,#ff2ee6,#b800a8)] shadow-[0_0_12px_rgba(255,46,230,0.65),inset_0_1px_0_rgba(255,255,255,0.4)]" : i % 4 === 0 ? "border-[#43304a] bg-[#2a1a2e] hover:border-violet/60" : "border-[#2e2130] bg-[#1d1320] hover:border-violet/60"} ${step === i ? "ring-2 ring-white/90 ring-offset-1 ring-offset-black" : ""}`}
                 />
               ))}
               </div>

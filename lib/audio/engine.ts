@@ -61,6 +61,11 @@ class AudioEngine {
     return this.buffers.get(assetId);
   }
 
+  /** Libera los buffers decodificados que no estén en `keep` (al cambiar de proyecto). */
+  releaseBuffersExcept(keep: ReadonlySet<string>) {
+    for (const id of this.buffers.keys()) if (!keep.has(id)) this.buffers.delete(id);
+  }
+
   sync(p: Project) {
     const old = this.project;
     const needsReschedule =
