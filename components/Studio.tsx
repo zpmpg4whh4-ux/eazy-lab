@@ -84,8 +84,8 @@ function ClipGain() {
       <span className="flex items-center gap-1">
         Estirar a
         {[1, 2, 4].map((bars) => (
-          <Button key={bars} className="mini" title={`Estirar sin cambiar el tono para ocupar ${bars} compás${bars > 1 ? "es" : ""} al BPM actual`} onClick={() => void a.stretchSelectedToBars(bars)}>
-            {bars} compás{bars > 1 ? "es" : ""}
+          <Button key={bars} className="mini" title={`Estirar sin cambiar el tono para ocupar ${bars} ${bars > 1 ? "compases" : "compás"} al BPM actual`} onClick={() => void a.stretchSelectedToBars(bars)}>
+            {bars} {bars > 1 ? "compases" : "compás"}
           </Button>
         ))}
       </span>

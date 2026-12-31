@@ -60,12 +60,12 @@ export default function TrackHeader({ track, height }: { track: Track; height: n
       </div>
       <div className="flex items-center gap-1">
         {!isAudioTrack(track) && (
-          <Button className="mini !bg-violet font-bold text-white" onClick={() => openEditor(track.id)} aria-label={`Editar ${track.name}`}>
+          <Button className="mini compact !bg-violet font-bold text-white" onClick={() => openEditor(track.id)} aria-label={`Editar ${track.name}`}>
             {track.kind === "drum" ? "Pads" : "Keys"}
           </Button>
         )}
         <Button
-          className={`mini ${track.mute ? "btn-ms-mute" : ""}`}
+          className={`mini compact ${track.mute ? "btn-ms-mute" : ""}`}
           aria-pressed={track.mute}
           onClick={() => patch({ mute: !track.mute })}
           aria-label="Silenciar"
@@ -74,7 +74,7 @@ export default function TrackHeader({ track, height }: { track: Track; height: n
           M
         </Button>
         <Button
-          className={`mini ${track.solo ? "btn-ms-solo" : ""}`}
+          className={`mini compact ${track.solo ? "btn-ms-solo" : ""}`}
           aria-pressed={track.solo}
           onClick={() => patch({ solo: !track.solo })}
           aria-label="Solo"
@@ -82,7 +82,7 @@ export default function TrackHeader({ track, height }: { track: Track; height: n
         >
           S
         </Button>
-        <Button className="mini" active={track.locked} onClick={() => patch({ locked: !track.locked })} aria-label="Bloquear edición" title="Bloquear edición">
+        <Button className="mini compact" active={track.locked} onClick={() => patch({ locked: !track.locked })} aria-label="Bloquear edición" title="Bloquear edición">
           <Icon name="lock" size={12} />
         </Button>
         <span className="ml-auto hidden text-[10px] font-medium tracking-wider text-mute uppercase min-[420px]:block">
@@ -90,7 +90,7 @@ export default function TrackHeader({ track, height }: { track: Track; height: n
         </span>
       </div>
       <div className="flex items-center gap-2">
-        <Slider aria-label="Volumen de pista" className="min-w-0 flex-1" min={0} max={1.5} step={0.01} value={track.volume} onValue={(v) => update(patchTrack(track.id, { volume: v }))} />
+        <Slider aria-label="Volumen de pista" className="compact min-w-0 flex-1" min={0} max={1.5} step={0.01} value={track.volume} onValue={(v) => update(patchTrack(track.id, { volume: v }))} />
       </div>
       <LevelMeter trackId={track.id} horizontal />
     </div>

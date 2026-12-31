@@ -646,7 +646,7 @@ export async function stretchSelectedToBars(bars: number) {
       buffer.getChannelData(ch).slice(from, from + frames),
     );
     const stretched = timeStretch(channels, ratio);
-    const asset = await createAssetFromChannels(stretched, sr, `${clip.name} (${bars} compás${bars > 1 ? "es" : ""})`);
+    const asset = await createAssetFromChannels(stretched, sr, `${clip.name} (${bars} ${bars > 1 ? "compases" : "compás"})`);
     if (store().project?.id !== p.id) return;
     store().commit(
       patchClip(clip.id, {
@@ -658,7 +658,7 @@ export async function stretchSelectedToBars(bars: number) {
         fadeOut: Math.min(clip.fadeOut ?? 0, asset.duration / 2),
       }),
     );
-    store().notify(`Clip estirado a ${bars} compás${bars > 1 ? "es" : ""} sin cambiar el tono.`);
+    store().notify(`Clip estirado a ${bars} ${bars > 1 ? "compases" : "compás"} sin cambiar el tono.`);
   } catch (e) {
     fail(e);
   } finally {

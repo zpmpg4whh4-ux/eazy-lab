@@ -164,9 +164,9 @@ export default function DrumMachine({ track }: { track: Track }) {
         </label>
         <div className="flex items-center gap-1" role="group" aria-label="Compases del patrón">
           {([1, 2, 4] as const).map((bars) => (
-            <Button key={bars} active={patternBars(pattern) === bars} aria-label={`Patrón de ${bars} compás${bars > 1 ? "es" : ""}`}
+            <Button key={bars} active={patternBars(pattern) === bars} aria-label={`Patrón de ${bars} ${bars > 1 ? "compases" : "compás"}`}
               onClick={() => { setBar(0); commit(editPattern((p) => resizePattern(p, bars))); }}>
-              {bars} compás{bars > 1 ? "es" : ""}
+              {bars} {bars > 1 ? "compases" : "compás"}
             </Button>
           ))}
         </div>

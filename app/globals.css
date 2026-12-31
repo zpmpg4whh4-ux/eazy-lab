@@ -82,6 +82,12 @@ body {
     font-size: 0.7rem;
     font-weight: 650;
   }
+  /* Cabecera de pista: compacta para que nombre, botones y volumen
+     quepan en el alto de la pista sin solaparse. */
+  .btn.mini.compact {
+    min-height: 1.75rem;
+    min-width: 1.75rem;
+  }
   /* Mute ámbar, solo verde: convención de consola. */
   .btn-ms-mute {
     background: linear-gradient(160deg, #f59e0b, #b45309) !important;
@@ -237,6 +243,10 @@ input[type="range"] {
   height: 2.75rem;
   background: transparent;
   cursor: pointer;
+}
+/* Volumen en la cabecera de pista: más bajo para que quepa sin solaparse. */
+input[type="range"].compact {
+  height: 1.5rem;
 }
 input[type="range"]::-webkit-slider-runnable-track {
   height: 4px;

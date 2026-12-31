@@ -11,7 +11,7 @@ import { drawWaveform } from "./waveform";
 import TrackHeader from "./TrackHeader";
 import { Button, Icon } from "./ui";
 
-const LANE = 92;
+const LANE = 124; // alto de pista: la cabecera (nombre, botones, volumen, medidor) debe caber sin solaparse
 
 function RecordingClip({ pxPerBeat, bpm }: { pxPerBeat: number; bpm: number }) {
   const rec = useUi((s) => s.recording)!;
@@ -222,7 +222,7 @@ export default function Timeline() {
         ))}
 
         {empty && (
-          <div className="pointer-events-none sticky left-[var(--head)] z-10 -mt-[calc(92px*1)] flex w-[calc(100vw-var(--head))] justify-center px-4" style={{ marginTop: -LANE * Math.min(2, project.tracks.length) }}>
+          <div className="pointer-events-none sticky left-[var(--head)] z-10 -mt-[calc(124px*1)] flex w-[calc(100vw-var(--head))] justify-center px-4" style={{ marginTop: -LANE * Math.min(2, project.tracks.length) }}>
             <div className="anim-fade card pointer-events-auto mt-6 max-w-sm p-4 text-center shadow-[0_18px_40px_rgba(0,0,0,0.55)]">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={`${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/icons/icon-192.png`} alt="" className="mx-auto mb-2 h-12 w-12 rounded-xl" />
