@@ -46,9 +46,9 @@ export function nearestScaleMidi(freq: number, root: number, minor: boolean): nu
  * `amount` 0..1: cuánto se corrige (1 = pegar a la nota).
  * Se limita a ±2 semitonos: más allá, casi seguro es un error de detección.
  */
-export function correctionRatio(freq: number, root: number, minor: boolean, amount: number): number {
+export function correctionRatio(freq: number, root: number, minor: boolean, amount: number, chromatic = false): number {
   if (!(freq > 0)) return 1;
-  const target = nearestScaleMidi(freq, root, minor);
+  const target = chromatic ? Math.round(freqToMidi(freq)) : nearestScaleMidi(freq, root, minor);
   const semis = Math.max(-2, Math.min(2, target - freqToMidi(freq))) * Math.max(0, Math.min(1, amount));
   return Math.pow(2, semis / 12);
 }
@@ -116,6 +116,7 @@ class EazyAutotune extends AudioWorkletProcessor{
     {name:'mix',defaultValue:1,minValue:0,maxValue:1},
     {name:'root',defaultValue:0,minValue:0,maxValue:11},
     {name:'minor',defaultValue:1,minValue:0,maxValue:1},
+    {name:'chromatic',defaultValue:0,minValue:0,maxValue:1},
   ];}
   constructor(){
     super();
@@ -129,7 +130,7 @@ class EazyAutotune extends AudioWorkletProcessor{
     const i=Math.floor(pos),f=pos-i;
     return this.ring[i]*(1-f)+this.ring[(i+1)%size]*f;
   }
-  detect(root,minor,amount){
+  detect(root,minor,amount,chromatic){
     // Análisis a 1/4 de la frecuencia de muestreo: suficiente para la voz.
     const ds=4,n=512,sr=sampleRate/ds,x=new Float32Array(n);
     for(let i=0;i<n;i++){let s=0;for(let j=0;j<ds;j++)s+=this.analysis[(this.aWrite+i*ds+j)%2048];x[i]=s/ds;}
@@ -156,6 +157,7 @@ class EazyAutotune extends AudioWorkletProcessor{
     const midi=69+12*Math.log2(freq/440);
     const scale=(minor?MINOR:MAJOR).map(i=>(root+i)%12);
     let target=Math.round(midi),dist=1e9;
+    if(chromatic)return Math.pow(2,Math.max(-2,Math.min(2,target-midi))*amount/12);
     for(let c=Math.floor(midi)-6;c<=Math.ceil(midi)+6;c++){
       if(!scale.includes(((c%12)+12)%12))continue;
       const d=Math.abs(c-midi);if(d<dist){dist=d;target=c;}
@@ -167,7 +169,7 @@ class EazyAutotune extends AudioWorkletProcessor{
     const input=inputs[0],output=outputs[0];
     if(!input||!input[0]||!output||!output[0])return true;
     const retune=params.retune[0],amount=params.amount[0],mix=params.mix[0];
-    const root=Math.round(params.root[0]),minor=params.minor[0]>0.5;
+    const root=Math.round(params.root[0]),minor=params.minor[0]>0.5,chromatic=(params.chromatic?params.chromatic[0]:0)>0.5;
     const tau=0.005+Math.pow(1-retune,2)*0.35; // retune 1 = casi instantáneo (robótico)
     const coeff=Math.exp(-1/(tau*sampleRate));
     const frames=input[0].length;
@@ -177,7 +179,7 @@ class EazyAutotune extends AudioWorkletProcessor{
       this.ring[this.write]=mono;
       this.analysis[this.aWrite]=mono;this.aWrite=(this.aWrite+1)%2048;
       if(++this.filled>=2048&&++this.sinceHop>=512){
-        this.sinceHop=0;this.target=this.detect(root,minor,amount);
+        this.sinceHop=0;this.target=this.detect(root,minor,amount,chromatic);
       }
       this.ratio=this.target+(this.ratio-this.target)*coeff;
       // Desplazador granular: dos lecturas con retardo variable y crossfade.

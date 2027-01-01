@@ -116,7 +116,7 @@ export default function Home() {
   ];
 
   const tools: { icon: IconName; title: string; text: string; tool: HomeTool }[] = [
-    { icon: "mic", title: "Voz EAZY", text: "Autotune + cadena vocal de un toque", tool: "voice" },
+    { icon: "mic", title: "EAZY VOICE ♥", text: "Plugin vocal: afinación, EQ, delay y reverb con perillas", tool: "voice" },
     { icon: "keys", title: "Banco de synths", text: "22 sonidos: campanas, pads, plucks…", tool: "synth" },
     { icon: "drum", title: "Sampler", text: "Tus sonidos en los pads de batería", tool: "sampler" },
     { icon: "export", title: "Respaldo", text: "Descarga o importa tu .eazylab", tool: "backup" },
@@ -128,7 +128,7 @@ export default function Home() {
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src={`${base}/icons/icon-192.png`} alt="Logo de EAZY LAB" className="h-11 w-11 rounded-xl shadow-[0_0_18px_rgba(255,46,230,0.4)] ring-1 ring-violet/50" />
         <div className="leading-tight">
-          <div className="font-black tracking-widest">EAZY<span className="text-neon drop-shadow-[0_0_8px_rgba(255,46,230,0.8)]"> LAB</span> <span className="align-middle text-[10px] font-bold tracking-normal text-mute">v0.7.2</span></div>
+          <div className="font-black tracking-widest">EAZY<span className="text-neon drop-shadow-[0_0_8px_rgba(255,46,230,0.8)]"> LAB</span> <span className="align-middle text-[10px] font-bold tracking-normal text-mute">v0.8.0</span></div>
           <div className="text-[9px] font-bold tracking-[0.28em] text-mute">EAZY MONEY RECORDS</div>
         </div>
         <nav aria-label="Navegación principal" className="ml-auto hidden items-center gap-1 sm:flex">

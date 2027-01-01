@@ -1,5 +1,6 @@
 "use client";
-import { deleteTrack, duplicateTrack, isAudioTrack, openEditor } from "@/lib/store/actions";
+import { deleteTrack, duplicateTrack, isAudioTrack, openEazyVoice, openEditor } from "@/lib/store/actions";
+import { isEazyVoiceActive } from "@/lib/effects/eazyVoice";
 import { patchTrack, useStore } from "@/lib/store/useProjectStore";
 import { COLORS, Track } from "@/lib/types";
 import { Button, Icon, LevelMeter, Slider, trackIcon } from "./ui";
@@ -85,6 +86,17 @@ export default function TrackHeader({ track, height }: { track: Track; height: n
         <Button className="mini compact" active={track.locked} onClick={() => patch({ locked: !track.locked })} aria-label="Bloquear edición" title="Bloquear edición">
           <Icon name="lock" size={12} />
         </Button>
+        {isAudioTrack(track) && (
+          <Button
+            className="mini compact font-black tracking-wide"
+            active={isEazyVoiceActive(track)}
+            onClick={() => openEazyVoice(track.id)}
+            aria-label={`Abrir EAZY VOICE en ${track.name}`}
+            title="Plugin vocal EAZY VOICE"
+          >
+            ♥ VOICE
+          </Button>
+        )}
         <span className="ml-auto hidden text-[10px] font-medium tracking-wider text-mute uppercase min-[420px]:block">
           {track.kind === "drum" ? "Batería" : track.kind === "synth" ? "Synth" : "Audio"}
         </span>

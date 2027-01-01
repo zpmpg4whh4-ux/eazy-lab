@@ -1,6 +1,7 @@
 // Grafo de mezcla compartido por la reproducción y la exportación:
 // clip → ganancia → [efectos] → fader → paneo → medidor → master → medidor → salida
 import { createEffect, EFFECT_ORDER, FxNode } from "../effects";
+import { createEazyVoice, isEazyVoiceActive } from "../effects/eazyVoice";
 import { Project, Track } from "../types";
 import { isAudible } from "./scheduler";
 import { softClipCurve } from "./limiter";
@@ -12,6 +13,7 @@ interface Strip {
   panner: StereoPannerNode;
   meter: AnalyserNode;
   fx: Partial<Record<string, FxNode>>;
+  voice: FxNode | null; // plugin EAZY VOICE insertado (reemplaza la cadena FX)
   signature: string;
 }
 
@@ -109,6 +111,7 @@ export class Mixer {
         panner: this.ctx.createStereoPanner(),
         meter: this.ctx.createAnalyser(),
         fx: {},
+        voice: null,
         signature: "?",
       };
       s.meter.fftSize = 512;
@@ -118,22 +121,35 @@ export class Mixer {
       s.meter.connect(this.master);
       this.strips.set(track.id, s);
     }
-    const active = EFFECT_ORDER.filter((n) => track.fx[n].on);
-    const signature = active.join();
+    // EAZY VOICE encendido es el insert de la pista y reemplaza su cadena FX
+    // (que queda guardada y vuelve al apagarlo o ponerlo en bypass).
+    const voiceActive = isEazyVoiceActive(track);
+    const active = voiceActive ? [] : EFFECT_ORDER.filter((n) => track.fx[n].on);
+    const signature = voiceActive ? "eazy-voice" : active.join();
     if (signature !== s.signature) {
-      // Solo se reconecta cuando se activa o desactiva un efecto.
+      // Solo se reconecta cuando cambia la cadena (efecto o plugin on/off).
       s.input.disconnect();
       Object.values(s.fx).forEach((f) => f!.dispose());
       s.fx = {};
+      s.voice?.dispose();
+      s.voice = null;
       let last: AudioNode = s.input;
-      for (const name of active) {
-        const fx = createEffect(this.ctx, name, track.fx[name], p.key, p.bpm);
-        last.connect(fx.input);
-        last = fx.output;
-        s.fx[name] = fx;
+      if (voiceActive) {
+        s.voice = createEazyVoice(this.ctx, track.eazyVoice!, p.key, p.bpm);
+        last.connect(s.voice.input);
+        last = s.voice.output;
+      } else {
+        for (const name of active) {
+          const fx = createEffect(this.ctx, name, track.fx[name], p.key, p.bpm);
+          last.connect(fx.input);
+          last = fx.output;
+          s.fx[name] = fx;
+        }
       }
       last.connect(s.duck);
       s.signature = signature;
+    } else if (voiceActive) {
+      s.voice!.update({ ...track.eazyVoice!.params, __key: p.key, __bpm: p.bpm } as Record<string, unknown>);
     } else {
       for (const name of active) s.fx[name]!.update({ ...track.fx[name], __key: p.key, __bpm: p.bpm } as Record<string, unknown>);
     }
@@ -144,6 +160,7 @@ export class Mixer {
   private destroy(s: Strip) {
     s.input.disconnect();
     Object.values(s.fx).forEach((f) => f!.dispose());
+    s.voice?.dispose();
     s.duck.disconnect();
     s.fader.disconnect();
     s.panner.disconnect();

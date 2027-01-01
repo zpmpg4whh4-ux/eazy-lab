@@ -16,7 +16,7 @@ import {
   Track,
   uid,
 } from "./types";
-import { vocalPreset } from "./effects";
+import { eazyVoicePreset } from "./effects/eazyVoice";
 
 export interface DrumPreset {
   id: string;
@@ -282,7 +282,7 @@ export function createTemplateProject(templateId: string): Project {
   melodyFx.reverb = { on: true, decay: 2, mix: 0.18 };
   const isPiano = template.id === "regueton";
   const melody = track({ name: isPiano ? "Piano" : "Melodía", color: "#A78BFA", kind: "synth", synth: isPiano ? synthPiano() : synthMelody(), fx: melodyFx, volume: 0.62 });
-  const voice = track({ name: "Voz", color: "#FF7DF0", kind: "audio", volume: 0.9, fx: vocalPreset(template.bpm) });
+  const voice = track({ name: "Voz", color: "#FF7DF0", kind: "audio", volume: 0.9, eazyVoice: eazyVoicePreset("melodico") });
 
   return {
     ...newProject(template.projectName),

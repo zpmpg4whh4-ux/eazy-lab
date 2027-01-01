@@ -5,6 +5,7 @@ import { patchClip, patchNoteClip, useStore } from "@/lib/store/useProjectStore"
 import Home from "./Home";
 import InstrumentEditor from "./InstrumentEditor";
 import Mixer from "./Mixer";
+import EazyVoice from "./EazyVoice";
 import ProjectManager from "./ProjectManager";
 import Settings from "./Settings";
 import Timeline from "./Timeline";
@@ -140,7 +141,8 @@ export default function Studio() {
 function StudioInner() {
   const ready = useStore((s) => !!s.project);
   const notice = useStore((s) => s.notice);
-  const { busy, mixerOpen, screen, pendingTool } = a.useUi();
+  const { busy, mixerOpen, screen, pendingTool, voiceTrackId } = a.useUi();
+  const voiceTrack = useStore((s) => s.project?.tracks.find((t) => t.id === voiceTrackId));
   const [panel, setPanel] = useState<"projects" | "settings" | null>(null);
 
   useEffect(() => {
@@ -177,7 +179,8 @@ function StudioInner() {
       const track = project.tracks.find((t) => /voz|vocal|voice/i.test(t.name)) ?? project.tracks.find((t) => a.isAudioTrack(t));
       if (track) {
         useStore.getState().select(null, track.id);
-        a.useUi.setState({ mixerOpen: true, fxTrackId: track.id });
+        a.useUi.setState({ mixerOpen: true });
+        a.openEazyVoice(track.id);
       } else useStore.getState().notify("Crea una pista de audio para usar Voz EAZY.", true);
       return;
     }
@@ -190,7 +193,7 @@ function StudioInner() {
   const goHome = async () => {
     await a.stop();
     await useStore.getState().flush();
-    a.useUi.setState({ screen: "home", fxTrackId: null });
+    a.useUi.setState({ screen: "home", fxTrackId: null, voiceTrackId: null });
   };
 
   return (
@@ -225,6 +228,7 @@ function StudioInner() {
               </button>
             ))}
           </nav>
+          {voiceTrack && <EazyVoice track={voiceTrack} />}
           {panel === "projects" && <ProjectManager onClose={() => setPanel(null)} />}
           {panel === "settings" && <Settings onClose={() => setPanel(null)} />}
         </>

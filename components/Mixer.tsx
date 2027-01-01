@@ -1,9 +1,10 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { DELAY_DIVISIONS, EFFECT_ORDER, EFFECT_UI, formatFxValue, VOCAL_FLAVORS, vocalPreset } from "@/lib/effects";
+import { DELAY_DIVISIONS, EFFECT_ORDER, EFFECT_UI, formatFxValue } from "@/lib/effects";
+import { eazyVoicePreset, isEazyVoiceActive } from "@/lib/effects/eazyVoice";
 import { analyzeVoice, clearMiVozTuning, loadMiVozTuning, saveMiVozTuning, tuneMiVoz } from "@/lib/effects/voiceAnalysis";
 import { engine } from "@/lib/audio/engine";
-import { useUi } from "@/lib/store/actions";
+import { isAudioTrack, openEazyVoice, useUi } from "@/lib/store/actions";
 import { patchTrack, useStore } from "@/lib/store/useProjectStore";
 import { defaultEffects, EffectName, Effects, Track } from "@/lib/types";
 import { Button, Icon, Knob, LevelMeter, Modal, Slider, trackIcon } from "./ui";
@@ -41,7 +42,6 @@ function FxEditor({ track, onClose }: { track: Track; onClose: () => void }) {
     const t = useStore.getState().project!.tracks.find((x) => x.id === track.id)!;
     return patchTrack(track.id, { fx: { ...t.fx, [name]: { ...t.fx[name], ...patch } } as Effects });
   };
-  const bpm = useStore((s) => s.project!.bpm);
   const key = useStore((s) => s.project!.key);
   const defaults = defaultEffects();
   const [tuning, setTuning] = useState(loadMiVozTuning);
@@ -70,7 +70,7 @@ function FxEditor({ track, onClose }: { track: Track; onClose: () => void }) {
       saveMiVozTuning(result.tuning);
       setTuning(result.tuning);
       setReport({ detected: result.detected, adjusted: result.adjusted });
-      commit(patchTrack(track.id, { fx: vocalPreset(bpm, "mivoz", result.tuning) }));
+      commit(patchTrack(track.id, { eazyVoice: eazyVoicePreset("mivoz", result.tuning) }));
     } catch {
       setAnalyzeError("No pude leer ese archivo. Prueba con un audio WAV, MP3 o M4A donde se oiga tu voz.");
     } finally {
@@ -81,23 +81,29 @@ function FxEditor({ track, onClose }: { track: Track; onClose: () => void }) {
 
   return (
     <Modal title={`Efectos · ${track.name}`} onClose={onClose}>
-      <p className="mb-2 text-sm font-bold">Voz EAZY · autotune en {key}</p>
-      <div className="mb-3 grid grid-cols-2 gap-2">
-        {VOCAL_FLAVORS.map((flavor) => (
-          <button
-            key={flavor.id}
-            type="button"
-            title={flavor.text}
-            onClick={() => commit(patchTrack(track.id, { fx: vocalPreset(bpm, flavor.id, flavor.id === "mivoz" ? tuning : null) }))}
-            className={`min-h-11 rounded-xl border px-2 py-2 text-left active:bg-violet active:text-white ${flavor.id === "mivoz" ? "border-violet bg-violet/20" : "border-violet/50 bg-panel"}`}
+      <section className="card mb-3 border-violet/60 p-3 shadow-[0_0_18px_rgba(255,46,230,0.2)]" aria-label="EAZY VOICE">
+        <div className="flex items-center justify-between gap-2">
+          <div>
+            <h3 className="font-black tracking-[0.14em]">
+              EAZY <span className="text-neon">VOICE</span> <span className="text-neon" aria-hidden>♥</span>
+            </h3>
+            <p className="text-[11px] text-mute">
+              {track.eazyVoice
+                ? isEazyVoiceActive(track)
+                  ? `Plugin encendido · preset ${track.eazyVoice.preset} · afinación en ${key}`
+                  : "Plugin en bypass: suenan los FX de abajo"
+                : `Plugin vocal completo: afinación en ${key}, EQ, compresión, delay y reverb`}
+            </p>
+          </div>
+          <Button
+            active={isEazyVoiceActive(track)}
+            onClick={() => { onClose(); openEazyVoice(track.id); }}
+            aria-label={`Abrir EAZY VOICE en ${track.name}`}
           >
-            <span className="block text-sm font-bold">{flavor.name}</span>
-            <span className="block text-[11px] opacity-75">
-              {flavor.id === "mivoz" && tuning ? "Ajustada a tu voz y guardada en este teléfono" : flavor.text}
-            </span>
-          </button>
-        ))}
-      </div>
+            Abrir plugin
+          </Button>
+        </div>
+      </section>
       <section className="card mb-3 p-3" aria-label="Analizar mi voz">
         <h3 className="text-sm font-bold">Analizar mi voz</h3>
         <p className="mt-1 text-xs text-mute">
@@ -125,7 +131,7 @@ function FxEditor({ track, onClose }: { track: Track; onClose: () => void }) {
                 clearMiVozTuning();
                 setTuning(null);
                 setReport(null);
-                commit(patchTrack(track.id, { fx: vocalPreset(bpm, "mivoz", null) }));
+                commit(patchTrack(track.id, { eazyVoice: eazyVoicePreset("mivoz", null) }));
               }}
             >
               Restablecer Mi Voz
@@ -134,7 +140,7 @@ function FxEditor({ track, onClose }: { track: Track; onClose: () => void }) {
         </div>
         {tuning && !report && (
           <p className="mt-2 text-xs text-mute">
-            Ajuste guardado{tuning.source ? ` desde «${tuning.source}»` : ""}. Se aplica en cualquier proyecto con el botón Mi Voz EAZY.
+            Ajuste guardado{tuning.source ? ` desde «${tuning.source}»` : ""}. Se aplica en cualquier proyecto con el preset Mi Voz de EAZY VOICE.
           </p>
         )}
         {analyzeError && <p className="mt-2 text-xs text-red-300" role="alert">{analyzeError}</p>}
@@ -147,7 +153,7 @@ function FxEditor({ track, onClose }: { track: Track; onClose: () => void }) {
               </ul>
             </div>
             <div>
-              <p className="font-bold">Lo que ajusté en Mi Voz EAZY</p>
+              <p className="font-bold">Lo que ajusté en Mi Voz</p>
               <ul className="list-disc pl-4 text-mute">
                 {report.adjusted.map((line) => <li key={line}>{line}</li>)}
               </ul>
@@ -156,8 +162,12 @@ function FxEditor({ track, onClose }: { track: Track; onClose: () => void }) {
           </div>
         )}
       </section>
-      <p className="mb-3 text-xs text-mute">Después puedes editar cada efecto a tu gusto.</p>
-      <div className="space-y-2">
+      <p className="mb-3 text-xs text-mute">
+        {isEazyVoiceActive(track)
+          ? "Estos FX están en pausa mientras EAZY VOICE está encendido; vuelven al ponerlo en bypass."
+          : "Efectos sueltos de la pista, para cuando EAZY VOICE está en bypass o apagado."}
+      </p>
+      <div className={`space-y-2 ${isEazyVoiceActive(track) ? "pointer-events-none opacity-45" : ""}`}>
         {EFFECT_ORDER.map((name) => {
           const values = track.fx[name] as unknown as Record<string, number | boolean>;
           const on = values.on as boolean;
@@ -279,6 +289,17 @@ function Channel({ track }: { track: Track }) {
           FX
         </Button>
       </div>
+      {isAudioTrack(track) && (
+        <Button
+          className="w-full font-black tracking-wide"
+          active={isEazyVoiceActive(track)}
+          onClick={() => openEazyVoice(track.id)}
+          aria-label={`Abrir EAZY VOICE en ${track.name}`}
+          title="Plugin vocal EAZY VOICE"
+        >
+          ♥ EAZY VOICE
+        </Button>
+      )}
       {fxOpen && <FxEditor track={track} onClose={() => setFxOpen(false)} />}
     </div>
   );

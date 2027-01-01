@@ -147,6 +147,68 @@ export interface MiVozTuning {
   savedAt?: number;
 }
 
+/**
+ * EAZY VOICE (v0.8.0): plugin vocal insertable dentro de EAZY LAB, la misma
+ * cadena del plugin VST3 de Eazy Money Records. Se guarda por pista en el
+ * proyecto. Encendido reemplaza la cadena FX de la pista (que queda guardada
+ * y vuelve al apagarlo o ponerlo en bypass); sin valor = proyecto anterior.
+ */
+export type EazyVoiceScale = "project" | "major" | "minor" | "chromatic";
+
+export interface EazyVoiceParams {
+  gate: number; // puerta de ruido, umbral dB (-60..0; -60 ≈ abierta)
+  hpf: number; // pasa-altos Hz (20..400)
+  tune: number; // cantidad de afinación 0..1
+  scale: EazyVoiceScale; // escala de la afinación (project = tonalidad del proyecto)
+  low: number; // EQ graves dB (shelf 200 Hz)
+  presence: number; // EQ presencia dB (3.2 kHz)
+  air: number; // EQ brillo dB (shelf 10 kHz)
+  deess: number; // de-esser 0..1
+  compThreshold: number; // compresor, umbral dB
+  compRatio: number; // compresor, ratio
+  compMakeup: number; // compresor, ganancia de salida dB
+  drive: number; // saturación tanh 0..1
+  delayDivision: number; // delay a tempo en beats (1, 0.75, 0.5, 0.25)
+  delayMix: number; // delay mezcla 0..1
+  delayFeedback: number; // delay eco 0..0.85
+  verbMix: number; // reverb mezcla 0..1
+  verbSize: number; // reverb tamaño/cola 0..1
+  mix: number; // mezcla dry/wet del plugin 0..1
+  output: number; // salida dB (-24..12)
+}
+
+export interface EazyVoiceState {
+  /** Plugin insertado y encendido en la pista. */
+  enabled: boolean;
+  /** Bypass: insertado pero sin procesar (suenan los FX de la pista). */
+  bypass: boolean;
+  /** Nombre del preset aplicado («Personalizado» al mover una perilla). */
+  preset: string;
+  params: EazyVoiceParams;
+}
+
+export const defaultEazyVoiceParams = (): EazyVoiceParams => ({
+  gate: -45,
+  hpf: 80,
+  tune: 0.7,
+  scale: "project",
+  low: -2,
+  presence: 2,
+  air: 3,
+  deess: 0.35,
+  compThreshold: -18,
+  compRatio: 3,
+  compMakeup: 3,
+  drive: 0.12,
+  delayDivision: 0.75,
+  delayMix: 0.14,
+  delayFeedback: 0.32,
+  verbMix: 0.18,
+  verbSize: 0.55,
+  mix: 1,
+  output: 0,
+});
+
 export interface Track {
   id: string;
   name: string;
@@ -160,6 +222,8 @@ export interface Track {
   kind?: TrackKind; // sin valor = audio (proyectos v0.1)
   kit?: Kit;
   synth?: SynthSettings;
+  /** Plugin EAZY VOICE insertado en la pista (v0.8.0; sin valor = no insertado). */
+  eazyVoice?: EazyVoiceState;
 }
 
 /**
@@ -311,7 +375,17 @@ export const migrate = (p: Project): Project => ({
     for (const name of Object.keys(defaults) as (keyof Effects)[]) {
       fx[name] = { ...defaults[name], ...(t.fx?.[name] ?? {}) } as never;
     }
-    return { ...t, fx, synth: t.synth ? { ...defaultSynth(), ...t.synth } : t.synth };
+    // v0.8: EAZY VOICE es opcional; si viene, se rellenan los parámetros que
+    // falten. Los proyectos sin plugin quedan exactamente como estaban.
+    const eazyVoice = t.eazyVoice
+      ? {
+          enabled: t.eazyVoice.enabled === true,
+          bypass: t.eazyVoice.bypass === true,
+          preset: typeof t.eazyVoice.preset === "string" ? t.eazyVoice.preset : "Personalizado",
+          params: { ...defaultEazyVoiceParams(), ...(t.eazyVoice.params ?? {}) },
+        }
+      : undefined;
+    return { ...t, fx, eazyVoice, synth: t.synth ? { ...defaultSynth(), ...t.synth } : t.synth };
   }),
   clips: (p.clips ?? []).map((c) => ({ fadeIn: 0, fadeOut: 0, ...c })),
 });

@@ -16,6 +16,7 @@ import {
   SCHEMA_VERSION,
   Track,
 } from "../types";
+import { sanitizeEazyVoice } from "../effects/eazyVoice";
 
 export const LIMITS = {
   tracks: 32,
@@ -81,6 +82,7 @@ function sanitizeTrack(raw: unknown, index: number): Track {
     solo: bool(raw.solo),
     locked: bool(raw.locked),
     fx: sanitizeFx(raw.fx),
+    eazyVoice: sanitizeEazyVoice(raw.eazyVoice),
     kind,
   };
   if (kind === "drum" || isRecord(raw.kit)) {

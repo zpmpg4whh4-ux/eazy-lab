@@ -1,4 +1,5 @@
 import { fxTail, registerVoiceFx } from "../effects";
+import { eazyVoiceTail, isEazyVoiceActive } from "../effects/eazyVoice";
 import { registerAutotune } from "../effects/autotune";
 import { playDrum, playSample } from "../instruments/drumMachine";
 import { NoteVoice, playNoteVoice } from "../instruments/synthesizer";
@@ -28,7 +29,7 @@ export async function renderMix(p: Project, buffers: (assetId: string) => AudioB
 
   const tail =
     0.1 +
-    Math.max(0, ...p.tracks.filter((t) => isAudible(p, t.id)).map((t) => fxTail(t.fx, p.bpm) + (t.kind === "synth" ? (t.synth?.release ?? 0) : t.kind === "drum" ? 0.5 : 0)));
+    Math.max(0, ...p.tracks.filter((t) => isAudible(p, t.id)).map((t) => (isEazyVoiceActive(t) ? eazyVoiceTail(t.eazyVoice!, p.bpm) : fxTail(t.fx, p.bpm)) + (t.kind === "synth" ? (t.synth?.release ?? 0) : t.kind === "drum" ? 0.5 : 0)));
   const seconds = beatsToSec(songEndBeat({ ...p, clips, noteClips }), p.bpm) + tail;
   const ctx = new OfflineAudioContext(2, Math.ceil(seconds * SAMPLE_RATE), SAMPLE_RATE);
   await registerAutotune(ctx); // en navegadores sin worklet offline, la voz sale sin corregir

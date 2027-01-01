@@ -39,7 +39,7 @@ function chain(nodes: AudioNode[], update: FxNode["update"]): FxNode {
   return { input: nodes[0], output: nodes[nodes.length - 1], update, dispose: () => nodes.forEach((n) => n.disconnect()) };
 }
 
-function distortionCurve(amount: number) {
+export function distortionCurve(amount: number) {
   const k = 1 + amount * 40;
   const curve = new Float32Array(1024);
   for (let i = 0; i < curve.length; i++) {
@@ -50,7 +50,7 @@ function distortionCurve(amount: number) {
 }
 
 /** Respuesta al impulso con ruido determinista: la exportación suena igual cada vez. */
-function impulse(ctx: BaseAudioContext, decay: number) {
+export function impulse(ctx: BaseAudioContext, decay: number) {
   const len = Math.max(1, Math.floor(ctx.sampleRate * decay));
   const buf = ctx.createBuffer(2, len, ctx.sampleRate);
   let seed = 1;
@@ -162,6 +162,7 @@ export function createEffect<K extends EffectName>(ctx: BaseAudioContext, name: 
             mix: p.mix as number,
             root,
             minor: minor ? 1 : 0,
+            chromatic: (p.chromatic as number) ?? 0,
           };
           for (const [param, value] of Object.entries(values)) {
             const audioParam = node.parameters.get(param);

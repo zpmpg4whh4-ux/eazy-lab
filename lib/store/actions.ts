@@ -12,6 +12,7 @@ import { renderMix } from "../audio/exporter";
 import { Recording } from "../audio/recorder";
 import { Clip, defaultKit, DrumSound, defaultSynth, newPattern, NoteClip, newTrack, patternBeats, Project, projectAssetIds, TrackKind, uid } from "../types";
 import { patchClip, patchTrack, useStore } from "./useProjectStore";
+import { deriveEazyVoice } from "../effects/eazyVoice";
 
 export type Screen = "home" | "studio";
 export type HomeTool = "voice" | "synth" | "sampler" | "backup";
@@ -20,6 +21,8 @@ interface Ui {
   screen: Screen;
   pendingTool: HomeTool | null;
   fxTrackId: string | null;
+  /** Pista con la ventana del plugin EAZY VOICE abierta. */
+  voiceTrackId: string | null;
   playing: boolean;
   recording: { trackId: string; startBeat: number; peaks: number[] } | null;
   busy: string | null;
@@ -65,6 +68,7 @@ export const useUi = create<Ui>(() => ({
   screen: "home",
   pendingTool: null,
   fxTrackId: null,
+  voiceTrackId: null,
   playing: false,
   recording: null,
   busy: null,
@@ -325,6 +329,18 @@ export function deleteSelected() {
 }
 
 export const isAudioTrack = (t: { kind?: TrackKind }) => !t.kind || t.kind === "audio";
+
+/**
+ * Abre la ventana de EAZY VOICE. La primera vez inserta el plugin en la
+ * pista: si ya tenía FX vocales, las perillas nacen de ellos; si no,
+ * arranca en el preset Melódico.
+ */
+export function openEazyVoice(trackId: string) {
+  const s = store();
+  const track = s.project?.tracks.find((t) => t.id === trackId);
+  if (track && !track.eazyVoice) s.commit(patchTrack(trackId, { eazyVoice: deriveEazyVoice(track.fx) }));
+  useUi.setState({ voiceTrackId: trackId });
+}
 
 export function openEditor(trackId: string, clipId?: string) {
   const p = store().project!;
