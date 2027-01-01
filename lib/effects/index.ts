@@ -1,6 +1,6 @@
 // Cadena de efectos. Para añadir uno: su tipo en Effects, una fábrica aquí y sus controles en EFFECT_UI.
 // Funciona igual en AudioContext (tiempo real) y OfflineAudioContext (exportación).
-import { EffectName, Effects } from "../types";
+import { EffectName, Effects, MiVozTuning } from "../types";
 import { autotuneReady, parseKey } from "./autotune";
 
 export interface FxNode {
@@ -291,14 +291,27 @@ export function fxTail(fx: Effects, bpm = 120) {
  * Preset «Voz EAZY»: cadena vocal de trap/reguetón de un toque.
  * El delay va a corchea con puntillo según el BPM del proyecto.
  */
-export type VocalFlavor = "melodico" | "agresivo" | "adlib";
+export type VocalFlavor = "melodico" | "agresivo" | "adlib" | "mivoz";
 export const VOCAL_FLAVORS: { id: VocalFlavor; name: string; text: string }[] = [
   { id: "melodico", name: "Melódico", text: "Autotune marcado, delay y reverb de reguetón" },
   { id: "agresivo", name: "Agresivo", text: "Presencia, compresión fuerte y saturación leve" },
   { id: "adlib", name: "Ad-lib", text: "Eco y espacio para dobles y respuestas" },
+  { id: "mivoz", name: "Mi Voz EAZY", text: "Tu cadena personal, ajustada a tu voz" },
 ];
 
-export function vocalPreset(bpm: number, flavor: VocalFlavor = "melodico"): Effects {
+/** Ajuste de fábrica de «Mi Voz EAZY» antes de analizar una referencia. */
+export const MI_VOZ_DEFAULT: MiVozTuning = {
+  filterFreq: 90,
+  eqLow: -3.5,
+  eqMid: 1.5,
+  eqHigh: 3,
+  compThreshold: -19,
+  compRatio: 3.5,
+  gateThreshold: -44,
+  deesser: 0.55,
+};
+
+export function vocalPreset(bpm: number, flavor: VocalFlavor = "melodico", tuning?: MiVozTuning | null): Effects {
   const base: Effects = {
     autotune: { on: true, retune: 0.85, amount: 1, mix: 1 },
     filter: { on: true, type: 1, freq: 80, q: 0.7 },
@@ -318,6 +331,19 @@ export function vocalPreset(bpm: number, flavor: VocalFlavor = "melodico"): Effe
     base.deesser = { on: true, amount: 0.65 };
     base.delay = { ...base.delay, division: 0.5, feedback: 0.2, mix: 0.08 };
     base.reverb = { on: true, decay: 1.2, mix: 0.08 };
+  } else if (flavor === "mivoz") {
+    // Cadena personal completa: puerta → corte de graves → EQ de presencia →
+    // de-esser → compresor → autotune → delay a tempo → reverb. Los valores
+    // salen del ajuste guardado («Analizar mi voz») o del de fábrica.
+    const t = { ...MI_VOZ_DEFAULT, ...(tuning ?? {}) };
+    base.autotune = { on: true, retune: 0.9, amount: 1, mix: 1 };
+    base.filter = { on: true, type: 1, freq: t.filterFreq, q: 0.7 };
+    base.gate = { on: true, threshold: t.gateThreshold };
+    base.eq = { on: true, low: t.eqLow, mid: t.eqMid, high: t.eqHigh };
+    base.compressor = { on: true, threshold: t.compThreshold, ratio: t.compRatio, attack: 0.008, release: 0.16 };
+    base.deesser = { on: true, amount: t.deesser };
+    base.delay = { ...base.delay, division: 0.75, feedback: 0.26, mix: 0.12 };
+    base.reverb = { on: true, decay: 1.8, mix: 0.14 };
   } else if (flavor === "adlib") {
     base.autotune = { on: true, retune: 0.7, amount: 0.9, mix: 0.9 };
     base.eq = { on: true, low: -5, mid: 0, high: 3 };

@@ -128,6 +128,25 @@ export interface Effects {
 }
 export type EffectName = keyof Effects;
 
+/**
+ * Ajuste personal de «Mi Voz EAZY» (v0.7.2): lo calcula «Analizar mi voz»
+ * en el navegador y se guarda en el dispositivo, fuera de los proyectos,
+ * para que la cadena personal persista entre proyectos.
+ */
+export interface MiVozTuning {
+  filterFreq: number; // corte de graves (Hz)
+  eqLow: number; // dB
+  eqMid: number; // dB
+  eqHigh: number; // dB (brillo)
+  compThreshold: number; // dB
+  compRatio: number;
+  gateThreshold: number; // dB
+  deesser: number; // 0..1
+  /** Nombre del archivo analizado (solo informativo). */
+  source?: string;
+  savedAt?: number;
+}
+
 export interface Track {
   id: string;
   name: string;

@@ -1,6 +1,7 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { DELAY_DIVISIONS, EFFECT_ORDER, EFFECT_UI, formatFxValue, VOCAL_FLAVORS, vocalPreset } from "@/lib/effects";
+import { analyzeVoice, clearMiVozTuning, loadMiVozTuning, saveMiVozTuning, tuneMiVoz } from "@/lib/effects/voiceAnalysis";
 import { engine } from "@/lib/audio/engine";
 import { useUi } from "@/lib/store/actions";
 import { patchTrack, useStore } from "@/lib/store/useProjectStore";
@@ -43,23 +44,118 @@ function FxEditor({ track, onClose }: { track: Track; onClose: () => void }) {
   const bpm = useStore((s) => s.project!.bpm);
   const key = useStore((s) => s.project!.key);
   const defaults = defaultEffects();
+  const [tuning, setTuning] = useState(loadMiVozTuning);
+  const [analyzing, setAnalyzing] = useState(false);
+  const [report, setReport] = useState<{ detected: string[]; adjusted: string[] } | null>(null);
+  const [analyzeError, setAnalyzeError] = useState("");
+  const fileRef = useRef<HTMLInputElement>(null);
+
+  // «Analizar mi voz»: decodifica y mide en el navegador, sin subir nada.
+  const analyzeFile = async (file: File) => {
+    setAnalyzing(true);
+    setAnalyzeError("");
+    setReport(null);
+    try {
+      const data = await file.arrayBuffer();
+      const decoder = new OfflineAudioContext(2, 1, 44100);
+      const buffer = await decoder.decodeAudioData(data);
+      // Mono y máximo 60 s: suficiente para medir y ligero en el teléfono.
+      const length = Math.min(buffer.length, buffer.sampleRate * 60);
+      const mono = new Float32Array(length);
+      for (let ch = 0; ch < buffer.numberOfChannels; ch++) {
+        const d = buffer.getChannelData(ch);
+        for (let i = 0; i < length; i++) mono[i] += d[i] / buffer.numberOfChannels;
+      }
+      const result = tuneMiVoz(analyzeVoice(mono, buffer.sampleRate), file.name);
+      saveMiVozTuning(result.tuning);
+      setTuning(result.tuning);
+      setReport({ detected: result.detected, adjusted: result.adjusted });
+      commit(patchTrack(track.id, { fx: vocalPreset(bpm, "mivoz", result.tuning) }));
+    } catch {
+      setAnalyzeError("No pude leer ese archivo. Prueba con un audio WAV, MP3 o M4A donde se oiga tu voz.");
+    } finally {
+      setAnalyzing(false);
+      if (fileRef.current) fileRef.current.value = "";
+    }
+  };
+
   return (
     <Modal title={`Efectos · ${track.name}`} onClose={onClose}>
       <p className="mb-2 text-sm font-bold">Voz EAZY · autotune en {key}</p>
-      <div className="mb-3 grid grid-cols-3 gap-2">
+      <div className="mb-3 grid grid-cols-2 gap-2">
         {VOCAL_FLAVORS.map((flavor) => (
           <button
             key={flavor.id}
             type="button"
             title={flavor.text}
-            onClick={() => commit(patchTrack(track.id, { fx: vocalPreset(bpm, flavor.id) }))}
-            className="min-h-11 rounded-xl border border-violet/50 bg-panel px-2 py-2 text-left active:bg-violet active:text-white"
+            onClick={() => commit(patchTrack(track.id, { fx: vocalPreset(bpm, flavor.id, flavor.id === "mivoz" ? tuning : null) }))}
+            className={`min-h-11 rounded-xl border px-2 py-2 text-left active:bg-violet active:text-white ${flavor.id === "mivoz" ? "border-violet bg-violet/20" : "border-violet/50 bg-panel"}`}
           >
             <span className="block text-sm font-bold">{flavor.name}</span>
-            <span className="block text-[11px] opacity-75">{flavor.text}</span>
+            <span className="block text-[11px] opacity-75">
+              {flavor.id === "mivoz" && tuning ? "Ajustada a tu voz y guardada en este teléfono" : flavor.text}
+            </span>
           </button>
         ))}
       </div>
+      <section className="card mb-3 p-3" aria-label="Analizar mi voz">
+        <h3 className="text-sm font-bold">Analizar mi voz</h3>
+        <p className="mt-1 text-xs text-mute">
+          Elige una grabación donde se oiga tu voz (ideal: sin beat) y ajusto «Mi Voz EAZY» a tu timbre:
+          graves, brillo, compresión y puerta. Todo se analiza en tu teléfono, no se sube nada.
+        </p>
+        <input
+          ref={fileRef}
+          type="file"
+          accept="audio/*"
+          className="hidden"
+          aria-label="Grabación de referencia para analizar tu voz"
+          onChange={(e) => {
+            const file = e.target.files?.[0];
+            if (file) void analyzeFile(file);
+          }}
+        />
+        <div className="mt-2 flex flex-wrap gap-2">
+          <Button active onClick={() => fileRef.current?.click()} disabled={analyzing}>
+            {analyzing ? "Analizando…" : "Elegir grabación de mi voz"}
+          </Button>
+          {tuning && (
+            <Button
+              onClick={() => {
+                clearMiVozTuning();
+                setTuning(null);
+                setReport(null);
+                commit(patchTrack(track.id, { fx: vocalPreset(bpm, "mivoz", null) }));
+              }}
+            >
+              Restablecer Mi Voz
+            </Button>
+          )}
+        </div>
+        {tuning && !report && (
+          <p className="mt-2 text-xs text-mute">
+            Ajuste guardado{tuning.source ? ` desde «${tuning.source}»` : ""}. Se aplica en cualquier proyecto con el botón Mi Voz EAZY.
+          </p>
+        )}
+        {analyzeError && <p className="mt-2 text-xs text-red-300" role="alert">{analyzeError}</p>}
+        {report && (
+          <div className="anim-fade mt-2 space-y-2 text-xs">
+            <div>
+              <p className="font-bold">Lo que detecté</p>
+              <ul className="list-disc pl-4 text-mute">
+                {report.detected.map((line) => <li key={line}>{line}</li>)}
+              </ul>
+            </div>
+            <div>
+              <p className="font-bold">Lo que ajusté en Mi Voz EAZY</p>
+              <ul className="list-disc pl-4 text-mute">
+                {report.adjusted.map((line) => <li key={line}>{line}</li>)}
+              </ul>
+            </div>
+            <p className="text-mute">Ya quedó aplicado a esta pista y guardado para tus demás proyectos.</p>
+          </div>
+        )}
+      </section>
       <p className="mb-3 text-xs text-mute">Después puedes editar cada efecto a tu gusto.</p>
       <div className="space-y-2">
         {EFFECT_ORDER.map((name) => {
