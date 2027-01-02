@@ -128,7 +128,7 @@ export default function Home() {
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src={`${base}/icons/icon-192.png`} alt="Logo de EAZY LAB" className="h-11 w-11 rounded-xl shadow-[0_0_18px_rgba(255,46,230,0.4)] ring-1 ring-violet/50" />
         <div className="leading-tight">
-          <div className="font-black tracking-widest">EAZY<span className="text-neon drop-shadow-[0_0_8px_rgba(255,46,230,0.8)]"> LAB</span> <span className="align-middle text-[10px] font-bold tracking-normal text-mute">v0.8.3</span></div>
+          <div className="font-black tracking-widest">EAZY<span className="text-neon drop-shadow-[0_0_8px_rgba(255,46,230,0.8)]"> LAB</span> <span className="align-middle text-[10px] font-bold tracking-normal text-mute">v0.8.4</span></div>
           <div className="text-[9px] font-bold tracking-[0.28em] text-mute">EAZY MONEY RECORDS</div>
         </div>
         <nav aria-label="Navegación principal" className="ml-auto hidden items-center gap-1 sm:flex">
@@ -159,7 +159,7 @@ export default function Home() {
               <span className="block text-lg font-black">Iniciar nuevo proyecto</span>
               <span className="block text-xs font-medium text-black/60">En blanco, listo para tu idea</span>
             </button>
-            <div className="mt-3 grid grid-cols-3 gap-2">
+            <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-3">
               {PROJECT_TEMPLATES.map((t) => (
                 <button
                   key={t.id}
@@ -167,13 +167,19 @@ export default function Home() {
                   disabled={!!busy}
                   title={t.description}
                   onClick={() => void create(createTemplateProject(t.id))}
-                  className="card min-w-0 px-1.5 py-3 text-center transition hover:!border-violet disabled:opacity-50"
+                  className="card flex min-w-0 items-center justify-between gap-3 px-4 py-4 text-left transition hover:!border-violet disabled:opacity-50 sm:flex-col sm:justify-center sm:px-3 sm:text-center"
                 >
-                  <span className="flex items-center justify-center gap-1 text-[13px] font-bold whitespace-nowrap text-violet-soft sm:text-sm">
-                    <span aria-hidden>+</span>
-                    {t.name}
+                  <span className="min-w-0">
+                    <span className="flex items-center gap-1.5 text-base leading-snug font-bold text-violet-soft sm:justify-center">
+                      <span aria-hidden>+</span>
+                      {t.name}
+                    </span>
+                    <span className="mt-1 block text-xs leading-relaxed text-mute">{t.description}</span>
                   </span>
-                  <span className="block text-[11px] whitespace-nowrap text-mute">{t.bpm} BPM · {t.key}</span>
+                  <span className="shrink-0 text-right text-xs leading-relaxed font-semibold whitespace-nowrap text-mute sm:mt-2 sm:text-center">
+                    <span className="block">{t.bpm} BPM</span>
+                    <span className="block">{t.key}</span>
+                  </span>
                 </button>
               ))}
             </div>

@@ -73,14 +73,20 @@ describe("SEO de EAZY LAB", () => {
     expect(home).toContain("safe-b");
   });
 
-  it("las tarjetas de plantilla no truncan el nombre en móvil (v0.8.3)", () => {
+  it("las tarjetas de plantilla van anchas en móvil, una por fila (v0.8.4)", () => {
     const home = read("components/Home.tsx");
     expect(home).not.toContain("truncate text-sm font-bold text-violet-soft");
-    expect(home).toContain("text-[13px] font-bold whitespace-nowrap");
+    // Una columna en móvil y tres desde sm: nada de tarjetas estrechas que aprieten.
+    expect(home).toContain("grid grid-cols-1 gap-3 sm:grid-cols-3");
+    expect(home).not.toContain("grid grid-cols-3 gap-2");
+    // Nombre legible, descripción visible y metadatos apilados (BPM y tonalidad).
+    expect(home).toContain("text-base leading-snug font-bold text-violet-soft");
+    expect(home).toContain("{t.description}");
+    expect(home).toContain("leading-relaxed font-semibold whitespace-nowrap text-mute");
   });
 
-  it("la versión visible y package.json coinciden en 0.8.3", () => {
-    expect(JSON.parse(read("package.json")).version).toBe("0.8.3");
-    expect(read("components/Home.tsx")).toContain("v0.8.3");
+  it("la versión visible y package.json coinciden en 0.8.4", () => {
+    expect(JSON.parse(read("package.json")).version).toBe("0.8.4");
+    expect(read("components/Home.tsx")).toContain("v0.8.4");
   });
 });

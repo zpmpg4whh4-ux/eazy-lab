@@ -111,7 +111,7 @@ export default function Page() {
           </div>
 
           <p className="mt-8 text-xs text-mute">
-            EAZY LAB v0.8.3 · Hecho por Eazy Money Records. Funciona en el navegador. Puedes
+            EAZY LAB v0.8.4 · Hecho por Eazy Money Records. Funciona en el navegador. Puedes
             añadirlo a tu pantalla de inicio como app.
           </p>
         </div>
