@@ -34,7 +34,7 @@ export function Cover({ title, subtitle, className = "" }: { title: string; subt
       style={{ background: `linear-gradient(145deg, hsl(${hue} 85% 32%), hsl(${(hue + 45) % 360} 80% 12%) 65%, #0a060c)` }}
     >
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={`${base}/icons/icon-192.png`} alt="" className="h-[72%] w-[72%] rounded-2xl opacity-90 shadow-[0_0_24px_rgba(255,46,230,0.45)]" />
+      <img src={`${base}/icons/icon-192.png`} alt="Logo de EAZY LAB" className="h-[72%] w-[72%] rounded-2xl opacity-90 shadow-[0_0_24px_rgba(255,46,230,0.45)]" />
       <span className="absolute right-1.5 bottom-1 left-1.5 truncate text-center text-[9px] font-bold tracking-wider text-white/85 uppercase">{subtitle ?? title}</span>
     </div>
   );
@@ -128,7 +128,7 @@ export default function Home() {
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src={`${base}/icons/icon-192.png`} alt="Logo de EAZY LAB" className="h-11 w-11 rounded-xl shadow-[0_0_18px_rgba(255,46,230,0.4)] ring-1 ring-violet/50" />
         <div className="leading-tight">
-          <div className="font-black tracking-widest">EAZY<span className="text-neon drop-shadow-[0_0_8px_rgba(255,46,230,0.8)]"> LAB</span> <span className="align-middle text-[10px] font-bold tracking-normal text-mute">v0.8.0</span></div>
+          <div className="font-black tracking-widest">EAZY<span className="text-neon drop-shadow-[0_0_8px_rgba(255,46,230,0.8)]"> LAB</span> <span className="align-middle text-[10px] font-bold tracking-normal text-mute">v0.8.1</span></div>
           <div className="text-[9px] font-bold tracking-[0.28em] text-mute">EAZY MONEY RECORDS</div>
         </div>
         <nav aria-label="Navegación principal" className="ml-auto hidden items-center gap-1 sm:flex">
@@ -144,9 +144,9 @@ export default function Home() {
       </header>
 
       <div id="inicio-top" className="min-h-0 flex-1 overflow-y-auto">
-        <div className="mx-auto w-full max-w-5xl px-4 pt-5 pb-24 sm:pb-8">
+        <div className="mx-auto w-full max-w-5xl px-4 pt-5 pb-[calc(8rem+env(safe-area-inset-bottom))] sm:pb-8">
           <p className="text-sm text-mute">¿Qué vamos a crear hoy?</p>
-          <h1 className="mb-5 text-3xl font-black tracking-tight">Crear</h1>
+          <h2 className="mb-5 text-3xl font-black tracking-tight">Crear</h2>
 
           <section id="inicio-crear" aria-label="Crear proyecto" className="scroll-mt-4">
             <button

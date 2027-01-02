@@ -104,7 +104,7 @@ class Recovery extends Component<{ children: ReactNode }, { error: Error | null 
     if (!this.state.error) return this.props.children;
     return (
       <main className="flex h-dvh flex-col items-center justify-center gap-4 p-6 text-center">
-        <h1 className="text-xl font-black">Algo se trabó en el estudio</h1>
+        <h2 className="text-xl font-black">Algo se trabó en el estudio</h2>
         <p className="max-w-sm text-sm text-mute">
           Tu proyecto está guardado en este dispositivo. Recarga para volver a entrar; si el problema sigue,
           exporta un respaldo .eazylab desde Proyectos.

@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /eazy-lab/
+
+Sitemap: https://zpmpg4whh4-ux.github.io/eazy-lab/sitemap.xml

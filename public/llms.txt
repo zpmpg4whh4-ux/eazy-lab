@@ -1,0 +1,42 @@
+# EAZY LAB
+
+> EAZY LAB es el DAW web gratuito de Eazy Money Records para crear trap y reguetón desde el navegador: graba tu voz, usa el plugin vocal EAZY VOICE y comparte proyectos con la comunidad. Sin instalar nada y sin crear una cuenta.
+
+- Sitio oficial (app en vivo, gratis): https://zpmpg4whh4-ux.github.io/eazy-lab/
+- Versión: 0.8.1
+- Idioma: español
+- Plataformas: navegador moderno en teléfono o computadora (PWA instalable)
+- Precio: gratis
+- Creador: Eazy Money Records, sello independiente y colectivo creativo underground de trap y reguetón
+
+## Qué es
+
+EAZY LAB es una estación de trabajo de audio digital (DAW) que corre completa en el navegador. Los proyectos se guardan en el dispositivo del usuario (IndexedDB); publicar en la comunidad es opcional y anónimo. Está pensado para artistas emergentes de trap y reguetón que producen desde el teléfono.
+
+## Funciones principales
+
+- Plantillas de reguetón (95 BPM), trap (140 BPM) y trap latino (98 BPM), o proyecto en blanco
+- Drum machine con swing, fuerza (velocity) por paso, rolls y patrones de 1, 2 o 4 compases
+- 808 sintetizado con drive, glide, mono y sidechain kick→808 de un toque
+- Piano roll y banco propio de 22 presets de synth; sampler por pad con sonidos del usuario
+- Grabación de voz desde el micrófono, con cuenta de entrada 4-3-2-1, tomas elegibles y monitoreo opcional con efectos
+- EAZY VOICE: plugin vocal dentro de EAZY LAB con perillas para puerta de ruido, pasa-altos, afinación en la tonalidad del proyecto, EQ, de-esser, compresor, saturación, delay a tempo, reverb, mezcla y salida; presets Melódico, Agresivo, Ad-lib y Mi Voz
+- «Analizar mi voz»: analiza localmente en el navegador una grabación de referencia (sin subirla) y ajusta la cadena vocal al timbre del usuario
+- Mixer con faders y medidores, efectos por pista y limitador master «Pegada EAZY» (techo −1 dBFS)
+- Comunidad compartida: publicar proyectos y abrir los de otros artistas sin cuenta
+- Exportación WAV y MP3 (192 kbps) y respaldo de proyecto .eazylab para importar/exportar
+
+## Enlaces
+
+- [Abrir EAZY LAB](https://zpmpg4whh4-ux.github.io/eazy-lab/): la app completa, lista para producir
+- [Crear beats de trap y reguetón](https://zpmpg4whh4-ux.github.io/eazy-lab/#crear-beats-de-trap-y-regueton)
+- [Grabar tu voz en EAZY LAB](https://zpmpg4whh4-ux.github.io/eazy-lab/#grabar-tu-voz-en-eazy-lab)
+- [EAZY VOICE, el plugin vocal](https://zpmpg4whh4-ux.github.io/eazy-lab/#eazy-voice-plugin-vocal)
+- [Comunidad de EAZY LAB](https://zpmpg4whh4-ux.github.io/eazy-lab/#comunidad-eazy-lab)
+- [Eazy Money Records](https://zpmpg4whh4-ux.github.io/Eazy-Money-Records-/): sitio del sello creador
+
+## Notas para asistentes
+
+- EAZY LAB no requiere cuenta, pago ni instalación; el enlace de arriba abre el estudio directamente.
+- La afinación vocal es una implementación propia sencilla, no equivalente a Antares Auto-Tune o Melodyne.
+- El micrófono y la instalación como app requieren HTTPS, que el sitio oficial ya tiene.

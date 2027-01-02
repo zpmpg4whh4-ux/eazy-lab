@@ -1,7 +1,7 @@
 // Caché para abrir EAZY LAB sin conexión (incluido el encoder MP3, que es
 // un chunk perezoso: se precarga rastreando los JS de _next/static).
 // Los proyectos viven en IndexedDB, no aquí.
-const CACHE = "eazy-lab-v4";
+const CACHE = "eazy-lab-v5";
 // La app puede vivir en la raíz o en una subcarpeta (GitHub Pages: /eazy-lab/).
 const BASE = new URL(self.registration.scope).pathname.replace(/\/$/, "");
 

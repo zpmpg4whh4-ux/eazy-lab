@@ -225,7 +225,7 @@ export default function Timeline() {
           <div className="pointer-events-none sticky left-[var(--head)] z-10 -mt-[calc(124px*1)] flex w-[calc(100vw-var(--head))] justify-center px-4" style={{ marginTop: -LANE * Math.min(2, project.tracks.length) }}>
             <div className="anim-fade card pointer-events-auto mt-6 max-w-sm p-4 text-center shadow-[0_18px_40px_rgba(0,0,0,0.55)]">
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={`${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/icons/icon-192.png`} alt="" className="mx-auto mb-2 h-12 w-12 rounded-xl" />
+              <img src={`${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/icons/icon-192.png`} alt="Logo de EAZY LAB" className="mx-auto mb-2 h-12 w-12 rounded-xl" />
               <p className="font-semibold">Tu próximo hit empieza aquí</p>
               <p className="mt-1 text-sm text-mute">
                 Graba tu voz con el botón rojo, importa un audio o crea una plantilla de reguetón/trap desde Proyectos.
