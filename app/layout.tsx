@@ -76,7 +76,7 @@ const structuredData = {
       operatingSystem: "Web (navegador moderno, teléfono o computadora)",
       browserRequirements: "Requiere JavaScript y un navegador moderno con Web Audio",
       inLanguage: "es",
-      softwareVersion: "0.8.1",
+      softwareVersion: "0.8.2",
       image: `${SITE_URL}icons/icon-512.png`,
       offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
       featureList: [

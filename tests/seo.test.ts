@@ -2,7 +2,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
-// v0.8.1 · SEO/preparación IA (informe SiteSpeakAI 58/100): un solo H1,
+// v0.8.2 · SEO/preparación IA (SiteSpeakAI 87/100: enlaces internos reales, texto simple, más aire móvil): un solo H1,
 // meta descripción de 70–165 caracteres, canonical, JSON-LD, llms.txt,
 // texto introductorio y enlaces internos en el HTML inicial, alt en
 // imágenes y padding inferior seguro frente a la barra móvil.
@@ -42,10 +42,12 @@ describe("SEO de EAZY LAB", () => {
     const page = read("app/page.tsx");
     for (const text of ["trap y reguetón", "Grabar tu voz", "EAZY VOICE", "Comunidad"])
       expect(page).toContain(text);
-    const internalLinks = page.match(/"#[\w-]+"/g) ?? [];
-    expect(internalLinks.length).toBeGreaterThanOrEqual(4);
-    // cada enlace apunta a una sección real de la propia página o de Inicio
-    for (const id of ["crear-beats-de-trap-y-regueton", "grabar-tu-voz-en-eazy-lab", "eazy-voice-plugin-vocal", "comunidad-eazy-lab"])
+    // enlaces <a href> reales con ruta completa, no solo anclas
+    const internalLinks = page.match(/\$\{base\}\/#[\w-]+/g) ?? [];
+    expect(internalLinks.length).toBeGreaterThanOrEqual(6);
+    expect(page).toContain("https://zpmpg4whh4-ux.github.io/Eazy-Money-Fest/");
+    expect(page).toContain("https://zpmpg4whh4-ux.github.io/Eazy-Money-Records-/");
+    for (const id of ["crear-beats", "grabar-voz", "eazy-voice", "comunidad"])
       expect(page).toContain(`id="${id}"`);
   });
 
@@ -64,12 +66,12 @@ describe("SEO de EAZY LAB", () => {
   });
 
   it("el contenido deja padding inferior seguro para la barra móvil", () => {
-    expect(read("components/Home.tsx")).toContain("pb-[calc(8rem+env(safe-area-inset-bottom))]");
-    expect(read("app/page.tsx")).toContain("pb-[calc(8rem+env(safe-area-inset-bottom))]");
+    expect(read("components/Home.tsx")).toContain("pb-[calc(10rem+env(safe-area-inset-bottom))]");
+    expect(read("app/page.tsx")).toContain("pb-[calc(10rem+env(safe-area-inset-bottom))]");
   });
 
-  it("la versión visible y package.json coinciden en 0.8.1", () => {
-    expect(JSON.parse(read("package.json")).version).toBe("0.8.1");
-    expect(read("components/Home.tsx")).toContain("v0.8.1");
+  it("la versión visible y package.json coinciden en 0.8.2", () => {
+    expect(JSON.parse(read("package.json")).version).toBe("0.8.2");
+    expect(read("components/Home.tsx")).toContain("v0.8.2");
   });
 });

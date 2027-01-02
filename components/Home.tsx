@@ -128,7 +128,7 @@ export default function Home() {
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src={`${base}/icons/icon-192.png`} alt="Logo de EAZY LAB" className="h-11 w-11 rounded-xl shadow-[0_0_18px_rgba(255,46,230,0.4)] ring-1 ring-violet/50" />
         <div className="leading-tight">
-          <div className="font-black tracking-widest">EAZY<span className="text-neon drop-shadow-[0_0_8px_rgba(255,46,230,0.8)]"> LAB</span> <span className="align-middle text-[10px] font-bold tracking-normal text-mute">v0.8.1</span></div>
+          <div className="font-black tracking-widest">EAZY<span className="text-neon drop-shadow-[0_0_8px_rgba(255,46,230,0.8)]"> LAB</span> <span className="align-middle text-[10px] font-bold tracking-normal text-mute">v0.8.2</span></div>
           <div className="text-[9px] font-bold tracking-[0.28em] text-mute">EAZY MONEY RECORDS</div>
         </div>
         <nav aria-label="Navegación principal" className="ml-auto hidden items-center gap-1 sm:flex">
@@ -143,8 +143,8 @@ export default function Home() {
         </Button>
       </header>
 
-      <div id="inicio-top" className="min-h-0 flex-1 overflow-y-auto">
-        <div className="mx-auto w-full max-w-5xl px-4 pt-5 pb-[calc(8rem+env(safe-area-inset-bottom))] sm:pb-8">
+      <div id="inicio-top" className="min-h-0 flex-1 overflow-y-auto scroll-pb-36">
+        <div className="mx-auto w-full max-w-5xl px-4 pt-5 pb-[calc(10rem+env(safe-area-inset-bottom))] sm:pb-8">
           <p className="text-sm text-mute">¿Qué vamos a crear hoy?</p>
           <h2 className="mb-5 text-3xl font-black tracking-tight">Crear</h2>
 
