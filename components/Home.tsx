@@ -128,7 +128,7 @@ export default function Home() {
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src={`${base}/icons/icon-192.png`} alt="Logo de EAZY LAB" className="h-11 w-11 rounded-xl shadow-[0_0_18px_rgba(255,46,230,0.4)] ring-1 ring-violet/50" />
         <div className="leading-tight">
-          <div className="font-black tracking-widest">EAZY<span className="text-neon drop-shadow-[0_0_8px_rgba(255,46,230,0.8)]"> LAB</span> <span className="align-middle text-[10px] font-bold tracking-normal text-mute">v0.8.2</span></div>
+          <div className="font-black tracking-widest">EAZY<span className="text-neon drop-shadow-[0_0_8px_rgba(255,46,230,0.8)]"> LAB</span> <span className="align-middle text-[10px] font-bold tracking-normal text-mute">v0.8.3</span></div>
           <div className="text-[9px] font-bold tracking-[0.28em] text-mute">EAZY MONEY RECORDS</div>
         </div>
         <nav aria-label="Navegación principal" className="ml-auto hidden items-center gap-1 sm:flex">
@@ -143,8 +143,8 @@ export default function Home() {
         </Button>
       </header>
 
-      <div id="inicio-top" className="min-h-0 flex-1 overflow-y-auto scroll-pb-36">
-        <div className="mx-auto w-full max-w-5xl px-4 pt-5 pb-[calc(10rem+env(safe-area-inset-bottom))] sm:pb-8">
+      <div id="inicio-top" className="min-h-0 flex-1 overflow-y-auto">
+        <div className="mx-auto w-full max-w-5xl px-4 pt-5 pb-8">
           <p className="text-sm text-mute">¿Qué vamos a crear hoy?</p>
           <h2 className="mb-5 text-3xl font-black tracking-tight">Crear</h2>
 
@@ -167,10 +167,13 @@ export default function Home() {
                   disabled={!!busy}
                   title={t.description}
                   onClick={() => void create(createTemplateProject(t.id))}
-                  className="card px-2 py-3 text-center transition hover:!border-violet disabled:opacity-50"
+                  className="card min-w-0 px-1.5 py-3 text-center transition hover:!border-violet disabled:opacity-50"
                 >
-                  <span className="block truncate text-sm font-bold text-violet-soft">+ {t.name}</span>
-                  <span className="block text-[11px] text-mute">{t.bpm} BPM · {t.key}</span>
+                  <span className="flex items-center justify-center gap-1 text-[13px] font-bold whitespace-nowrap text-violet-soft sm:text-sm">
+                    <span aria-hidden>+</span>
+                    {t.name}
+                  </span>
+                  <span className="block text-[11px] whitespace-nowrap text-mute">{t.bpm} BPM · {t.key}</span>
                 </button>
               ))}
             </div>
@@ -329,7 +332,8 @@ export default function Home() {
         </div>
       </div>
 
-      <nav aria-label="Navegación" className="safe-b fixed inset-x-3 bottom-3 z-40 flex items-stretch justify-around rounded-full border border-line bg-[rgba(22,17,24,0.92)] px-2 pt-1 shadow-[0_14px_40px_rgba(0,0,0,0.65)] backdrop-blur sm:hidden">
+      {/* Barra en el flujo del layout (no flotante): reserva su espacio y nunca tapa contenido. */}
+      <nav aria-label="Navegación" className="safe-b mx-3 mt-2 mb-3 flex shrink-0 items-stretch justify-around rounded-full border border-line bg-[rgba(22,17,24,0.92)] px-2 pt-1 shadow-[0_14px_40px_rgba(0,0,0,0.65)] backdrop-blur sm:hidden">
         {nav.map(([icon, label, onClick, active]) => (
           <button
             key={label}

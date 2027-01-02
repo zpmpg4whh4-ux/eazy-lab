@@ -65,13 +65,22 @@ describe("SEO de EAZY LAB", () => {
     expect(llms).toContain("EAZY VOICE");
   });
 
-  it("el contenido deja padding inferior seguro para la barra móvil", () => {
-    expect(read("components/Home.tsx")).toContain("pb-[calc(10rem+env(safe-area-inset-bottom))]");
-    expect(read("app/page.tsx")).toContain("pb-[calc(10rem+env(safe-area-inset-bottom))]");
+  it("la barra móvil va en el flujo del layout y no tapa contenido (v0.8.3)", () => {
+    const home = read("components/Home.tsx");
+    // Sin posición fija: la barra reserva su espacio y la captura inicial no queda tapada.
+    expect(home).not.toContain("fixed inset-x-3 bottom-3");
+    expect(home).toContain("mx-3 mt-2 mb-3 flex shrink-0");
+    expect(home).toContain("safe-b");
   });
 
-  it("la versión visible y package.json coinciden en 0.8.2", () => {
-    expect(JSON.parse(read("package.json")).version).toBe("0.8.2");
-    expect(read("components/Home.tsx")).toContain("v0.8.2");
+  it("las tarjetas de plantilla no truncan el nombre en móvil (v0.8.3)", () => {
+    const home = read("components/Home.tsx");
+    expect(home).not.toContain("truncate text-sm font-bold text-violet-soft");
+    expect(home).toContain("text-[13px] font-bold whitespace-nowrap");
+  });
+
+  it("la versión visible y package.json coinciden en 0.8.3", () => {
+    expect(JSON.parse(read("package.json")).version).toBe("0.8.3");
+    expect(read("components/Home.tsx")).toContain("v0.8.3");
   });
 });

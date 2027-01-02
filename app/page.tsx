@@ -28,7 +28,7 @@ export default function Page() {
       <section
         id="acerca-de-eazy-lab"
         aria-labelledby="eazy-lab-titulo"
-        className="order-2 border-t border-line bg-[linear-gradient(180deg,#140d17,#060406)] px-4 pt-10 pb-[calc(10rem+env(safe-area-inset-bottom))] sm:pb-14"
+        className="order-2 border-t border-line bg-[linear-gradient(180deg,#140d17,#060406)] px-4 pt-10 pb-14"
       >
         <div className="mx-auto w-full max-w-5xl">
           <div className="flex items-start gap-4">
@@ -111,7 +111,7 @@ export default function Page() {
           </div>
 
           <p className="mt-8 text-xs text-mute">
-            EAZY LAB v0.8.2 · Hecho por Eazy Money Records. Funciona en el navegador. Puedes
+            EAZY LAB v0.8.3 · Hecho por Eazy Money Records. Funciona en el navegador. Puedes
             añadirlo a tu pantalla de inicio como app.
           </p>
         </div>
